@@ -20,6 +20,12 @@ option('manpages',
   description: 'Install manpages'
 )
 
+option('build_init',
+  type: 'boolean',
+  value: true,
+  description: 'Build and install the actual init binary'
+)
+
 option('install_sysinit',
   type: 'boolean',
   value: false,

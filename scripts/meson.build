@@ -23,13 +23,20 @@ script_config.set(
   get_option('prefix') / get_option('sbindir')
 )
 
-foreach link: ['reboot', 'halt', 'poweroff']
-  install_symlink(
-    link,
-    pointing_to: 'stopsys',
-    install_dir: get_option('sbindir')
+if get_option('build_init')
+  install_data(
+    'stopsys',
+    install_dir: get_option('sbindir'),
+    install_mode: ['rwxr-xr-x', 0, 0]
   )
-endforeach
+  foreach link: ['reboot', 'halt', 'poweroff']
+    install_symlink(
+      link,
+      pointing_to: 'stopsys',
+      install_dir: get_option('sbindir')
+    )
+  endforeach
+endif
 
 datafiles={}
 foreach rc_gen: ['rc', 'rc.shutdown', 'rc.subr', 'sysinit', 'suexec']
@@ -43,7 +50,7 @@ foreach rc_gen: ['rc', 'rc.shutdown', 'rc.subr', 'sysinit', 'suexec']
 endforeach
 if get_option('install_rc_framework')
   install_data(
-    'rcorder', 'stopsys',
+    'rcorder',
     install_dir: get_option('sbindir'),
     install_mode: ['rwxr-xr-x', 0, 0]
   )

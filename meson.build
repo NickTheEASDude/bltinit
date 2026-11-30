@@ -18,7 +18,7 @@
 
 project(
   'bltinit', 'c',
-  version: '2.5.6', meson_version: '>=1.3.0',
+  version: '2.5.7', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 cc = meson.get_compiler('c')
@@ -53,5 +53,9 @@ if get_option('manpages')
   subdir('man')
 endif
 
-subdir('src')
+if get_option('build_init')
+  subdir('src')
+else
+  warning('Not building the init binary. This is not recommended unless you absolutely know what you\'re doing!')
+endif
 subdir('scripts')
