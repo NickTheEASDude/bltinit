@@ -144,7 +144,7 @@ int main(int argc, char *argv[]) {
 		// Load the multi-user consoles from rc.consoles
 		broadcast("Spawning consoles\n");
 		if (loadConsoles(RC_CONS) <= 0) {
-			broadcast("ERROR: rc.consoles empty, falling back to single user mode\n");
+			broadcast("ERROR: rc.consoles empty, spawning single user shell on main console\n");
 			singleUser = true;
 			staySingle = true;
 			continue;
