@@ -2,10 +2,11 @@
 
 if test -f @sysconfdir@/rc.conf; then
 	SUEXEC=$(. @sysconfdir@/rc.conf > /dev/null 2>&1 && echo "$SINGLE_USER_CMD")
+	SUEXEC_ARGS=$(. @sysconfdir@/rc.conf > /dev/null 2>&1 && echo "$SINGLE_USER_CMD_ARGS")
 fi
 if test ! -x "$SUEXEC"; then
 	test -n "$SUEXEC" && echo >&2 "WARNING: file $SUEXEC doesn't exist or isn't executable, falling back to /bin/sh"
 	SUEXEC="/bin/sh"
 fi
 
-exec "$SUEXEC"
+eval "exec $SUEXEC $SUEXEC_ARGS"

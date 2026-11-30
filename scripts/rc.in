@@ -27,18 +27,18 @@ OS="$(uname)"
 case "${1}:$OS" in
 	# Linux makes different assumptions about single user mode, so we have to take that into account
 	single:Linux)
-		order=$(/sbin/rcorder -k single @sysconfdir@/rc.d/*)
+		order=$(@sbindir@/rcorder -k single @sysconfdir@/rc.d/*)
 		EXIT=$?
 		;;
 	single:*)
 		exit 0
 		;;
 	multi:Linux)
-		order=$(/sbin/rcorder -s single @sysconfdir@/rc.d/*)
+		order=$(@sbindir@/rcorder -s single @sysconfdir@/rc.d/*)
 		EXIT=$?
 		;;
 	*)
-		order=$(/sbin/rcorder @sysconfdir@/rc.d/*)
+		order=$(@sbindir@/rcorder @sysconfdir@/rc.d/*)
 		EXIT=$?
 		;;
 esac
