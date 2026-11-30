@@ -119,6 +119,7 @@ int main(int argc, char *argv[]) {
 
 	// This should only run on linux
 	if (singleUser && SU_RC_EXEC && !startServices("single")) broadcast("WARNING: rc exited abnormally, ignoring\n");
+	bool staySingle = false;
 
 	// This loop (which is kind of a state machine) is how we handle single user mode and service startup
 	for (;;) {
@@ -127,6 +128,7 @@ int main(int argc, char *argv[]) {
 			suexec();
 			// stopsys_condition is still being caught here, so we skip multi-user mode if it got set
 			if (stopsys_condition != ACTION_NORMAL) goto consSkip;
+			if (staySingle) continue;
 			rcType = SU_RC_EXEC ? "multi" : NULL;
 			singleUser = false;
 		}
@@ -144,6 +146,7 @@ int main(int argc, char *argv[]) {
 		if (loadConsoles(RC_CONS) <= 0) {
 			broadcast("ERROR: rc.consoles empty, falling back to single user mode\n");
 			singleUser = true;
+			staySingle = true;
 			continue;
 		}
 

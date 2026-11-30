@@ -59,7 +59,7 @@ load_rc_config() {
 			for conf in "$include"/*.conf; do
 				test -f "$conf" || continue
 				confvar="${conf##*/}"
-				checkyesno "${confvar%.conf}_enable" && . "$cconf"
+				checkyesno "${confvar%.conf}_enable" && . "$conf"
 			done
 			IFS=":"
 		done
