@@ -20,14 +20,14 @@ version = meson.project_version()
 date = run_command('date', '+%Y-%m-%d', check: true).stdout().strip()
 init_man_pages = [
   ['init.pod', 8],
-  ['stopsys.pod', 8]
+  ['stopsys.pod', 8],
+  ['rc.consoles.pod', 5]
 ]
 rc_man_pages = [
   ['rc.pod', 8], 
   ['rcorder.pod', 8],
   ['rc.subr.pod', 8],
   ['rc.conf.pod', 5],
-  ['rc.consoles.pod', 5]
 ]
 man_centers = [
   'General Commands Manual',
