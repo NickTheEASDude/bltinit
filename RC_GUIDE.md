@@ -28,7 +28,7 @@ Optional. If this is specified, the exit code of the executed command is propaga
 
 As an example, if a script executed by rc(5) returns nonzero (which can only happen if the critical keyword is specified), it won't execute any more scripts, and will signal to init to spawn an emergency shell.
 ## Variables
-All variables here will be of the form var\_ame: required|optional
+All variables here will be of the form var\_name: required|optional
 
 These variables won't mean anything unless you source rc.subr(8) at the beginning of the script.
 
