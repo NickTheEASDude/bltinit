@@ -21,6 +21,7 @@
 #include "rc.h"
 #include "action.h"
 #include "shutdown.h"
+#include "state.h"
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/wait.h>
@@ -40,6 +41,8 @@
 volatile sig_atomic_t reaped = ACTION_NORMAL;
 volatile sig_atomic_t stopsys_condition = ACTION_NORMAL;
 volatile sig_atomic_t alarmTriggered = ACTION_NORMAL;
+volatile state_t state = STATE_BOOTUP;
+volatile suser_t single = SINGLE_TEMP;
 
 // We only set the sig atomics in the handler to be thread safe
 void handleSignals(int sig) {
@@ -77,6 +80,10 @@ int main(int argc, char *argv[]) {
 		dup2(fd, STDERR_FILENO);
 		if (fd > STDERR_FILENO) close(fd);
 	}
+
+	// Set up the rcType variable here so that it isn't uninitialized
+	const char *rcType = "autoboot";
+
 	// Set up the main signal handler
 	struct sigaction sa;
 	sa.sa_handler = handleSignals;
@@ -87,117 +94,127 @@ int main(int argc, char *argv[]) {
 	sigaction(SIGUSR2, &sa, NULL);
 	sigaction(SIGCHLD, &sa, NULL);
 	sigaction(SIGALRM, &sa, NULL);
-	if (argc > 1 && strcmp(argv[1], "stopsys") == 0) {
-		// This only executes during poweroff/reboot/halt,
-		// see where the re-exec occurs for the explanation as to why this needs to be done
-		sa.sa_handler = SIG_IGN;
-		sigaction(SIGINT, &sa, NULL);
-		sigaction(SIGUSR1, &sa, NULL);
-		sigaction(SIGUSR2, &sa, NULL);
-		sigaction(SIGALRM, &sa, NULL);
-		if (argc > 2) {
-			if (strcmp(argv[2], "reboot") == 0)
-				stopsys_condition = ACTION_REBOOT;
-			else if (strcmp(argv[2], "poweroff") == 0)
-				stopsys_condition = ACTION_POWEROFF;
-			else if (strcmp(argv[2], "halt") == 0)
-				stopsys_condition = ACTION_HALT;
-		}
-		goto stopsys;
-	}
-	// The BSDs do this for us, only linux needs to set this
-#ifdef __linux__
-	reboot(LINUX_REBOOT_CMD_CAD_OFF);
-#endif
-	// We're doing this now because the BSDs have very specific expections of how rc(8) is called, so we have to respect that.
-	// But at the same time, we need our own behavior on linux, so we cater to that as well
-	const char *rcType = "autoboot";
-	bool singleUser = (
-		checkStr(argc, argv, "single") ||
-		checkStr(argc, argv, "emergency") ||
-		checkStr(argc, argv, "-s")
-	);
-
-	// This should only run on linux
-	if (singleUser && SU_RC_EXEC && !startServices("single")) broadcast("WARNING: rc exited abnormally, ignoring\n");
-	bool staySingle = false;
-
-	// This loop (which is kind of a state machine) is how we handle single user mode and service startup
 	for (;;) {
-		if (singleUser) { // Spawn single user shell (blocking), and continue with multi-user bootup once it exits
+		switch (state) {
+		case STATE_BOOTUP:
+			if (argc > 1 && strcmp(argv[1], "stopsys") == 0) {
+				// This only executes during poweroff/reboot/halt,
+				// see where the re-exec occurs for the explanation as to why this needs to be done
+				sa.sa_handler = SIG_IGN;
+				sigaction(SIGINT, &sa, NULL);
+				sigaction(SIGUSR1, &sa, NULL);
+				sigaction(SIGUSR2, &sa, NULL);
+				sigaction(SIGALRM, &sa, NULL);
+				if (argc > 2) {
+					if (strcmp(argv[2], "reboot") == 0)
+						stopsys_condition = ACTION_REBOOT;
+					else if (strcmp(argv[2], "poweroff") == 0)
+						stopsys_condition = ACTION_POWEROFF;
+					else if (strcmp(argv[2], "halt") == 0)
+						stopsys_condition = ACTION_HALT;
+				}
+				state = STATE_REEXEC;
+				break;
+			}
+			// The BSDs do this for us, only linux needs to set this
+	#ifdef __linux__
+			reboot(LINUX_REBOOT_CMD_CAD_OFF);
+	#endif
+			// We're doing this now because the BSDs have very specific expections of how rc(8) is called, so we have to respect that.
+			// But at the same time, we need our own behavior on linux, so we cater to that as well
+			rcType = "autoboot";
+			bool singleUser = (
+				checkStr(argc, argv, "single") ||
+				checkStr(argc, argv, "emergency") ||
+				checkStr(argc, argv, "-s")
+			);
+
+			// Enter single-user state if the single user mode argv check passed
+			if (singleUser) {
+				// Start the single user mode rc services if SU_RC_EXEC is true
+				if (SU_RC_EXEC && !startServices("single")) broadcast("WARNING: rc exited abnormally, ignoring\n");
+				state = STATE_SINGLE;
+				single = SINGLE_TEMP;
+				break;
+			}
+			state = STATE_SERVICES;
+			break;
+		case STATE_SINGLE:
 			broadcast("Entering single user mode\n");
 			time_t startTime = time(NULL);
 			suexec();
 			// stopsys_condition is still being caught here, so we skip multi-user mode if it got set
-			if (stopsys_condition != ACTION_NORMAL) goto consSkip;
-			if (staySingle) {
+			if (stopsys_condition != ACTION_NORMAL) {
+				state = STATE_STOPSYS;
+				break;
+			}
+			if (single == SINGLE_PERM) {
 				// If this time bit wasn't here, there'd be a chance of throttling
 				if (time(NULL) - startTime < 2) ksleep(1);
 				// Also, we recheck stopsys_condition here because it might be set during sleep
-				if (stopsys_condition != ACTION_NORMAL) goto consSkip;
-				continue;
+				if (stopsys_condition != ACTION_NORMAL) state = STATE_STOPSYS;
+				break;
 			}
 			rcType = SU_RC_EXEC ? "multi" : NULL;
-			singleUser = false;
-		}
+			state = STATE_SERVICES;
+			break;
+		case STATE_SERVICES:
+			if (startServices(rcType) == false) {
+				broadcast("FATAL: rc exited abnormally, falling back to single user mode\n");
+				state = STATE_SINGLE;
+				single = SINGLE_TEMP;
+				break;
+			}
+			// Load the multi-user consoles from rc.consoles
+			broadcast("Spawning consoles\n");
+			if (loadConsoles(RC_CONS) <= 0) {
+				broadcast("ERROR: rc.consoles empty, spawning single user shell on main console\n");
+				state = STATE_SINGLE;
+				single = SINGLE_PERM;
+				break;
+			}
 
-		// Invoke rc with the system shell (this brings up multi-user mode)
-		if (startServices(rcType) == false) {
-			// If it fails, assume the worst has happened and only /dev/console exists as a tty
-			broadcast("FATAL: rc exited abnormally, falling back to single user mode\n");
-			singleUser = true;
-			continue;
-		}
+			// At this point, we should be up multi-user and successfully loaded the consoles into memory,
+			// so now we actually spawn them and move to the normal state
+			spawnConsoles();
+			state = STATE_NORMAL;
+			break;
+		case STATE_NORMAL:
+			// Set up signal sets for sigsuspend
+			sigset_t blockMask, waitMask;
+			sigemptyset(&blockMask);
+			sigaddset(&blockMask, SIGINT);
+			sigaddset(&blockMask, SIGUSR1);
+			sigaddset(&blockMask, SIGUSR2);
+			sigaddset(&blockMask, SIGCHLD);
+			sigaddset(&blockMask, SIGALRM);
+			sigemptyset(&waitMask);
+			sigprocmask(SIG_BLOCK, &blockMask, NULL);
 
-		// Load the multi-user consoles from rc.consoles
-		broadcast("Spawning consoles\n");
-		if (loadConsoles(RC_CONS) <= 0) {
-			broadcast("ERROR: rc.consoles empty, spawning single user shell on main console\n");
-			singleUser = true;
-			staySingle = true;
-			continue;
-		}
+			// This puts init into a blocking state until a caught signal changes either of the sigatomic vars
+			while (reaped == ACTION_NORMAL && stopsys_condition == ACTION_NORMAL && alarmTriggered == ACTION_NORMAL)
+				sigsuspend(&waitMask);
 
-		// At this point, we should be up multi-user and successfully loaded the consoles into memory,
-		// so now we actually spawn them and break out of this loop
-		spawnConsoles();
-		break;
-	}
-consSkip:;
-	// Set up signal sets for sigsuspend
-	sigset_t blockMask, waitMask;
-	sigemptyset(&blockMask);
-	sigaddset(&blockMask, SIGINT);
-	sigaddset(&blockMask, SIGUSR1);
-	sigaddset(&blockMask, SIGUSR2);
-	sigaddset(&blockMask, SIGCHLD);
-	sigaddset(&blockMask, SIGALRM);
-	sigemptyset(&waitMask);
-	sigprocmask(SIG_BLOCK, &blockMask, NULL);
+			// SIGALRM, handle a failed getty fork
+			if (alarmTriggered == ACTION_ALARM) {
+				alarmTriggered = ACTION_NORMAL;
+				retryConsoles();
+			}
 
-	// The main reaping loop
-	for (;;) {
-		// This puts init into a blocking state until a caught signal changes either of the sigatomic vars
-		while (reaped == ACTION_NORMAL && stopsys_condition == ACTION_NORMAL && alarmTriggered == ACTION_NORMAL)
-			sigsuspend(&waitMask);
-		
-		// SIGALRM, handle a failed getty fork
-		if (alarmTriggered == ACTION_ALARM) {
-			alarmTriggered = ACTION_NORMAL;
-			retryConsoles();
-		}
+			// SIGCHLD, reap a dead process
+			if (reaped == ACTION_REAP) {
+				reaped = ACTION_NORMAL;
+				pid_t reapPID;
+				while ((reapPID = waitpid(-1, NULL, WNOHANG)) > 0)
+					// If the dead process is a console from rc.consoles, handle it
+					consoleExit(reapPID);
+			}
 
-		// SIGCHLD, reap a dead process
-		if (reaped == ACTION_REAP) {
-			reaped = ACTION_NORMAL;
-			pid_t reapPID;
-			while ((reapPID = waitpid(-1, NULL, WNOHANG)) > 0)
-				// If the dead process is a console from rc.consoles, handle it
-				consoleExit(reapPID);
-		}
-
-		// SIG(TERM|USR1|USR2), stop the system
-		if (stopsys_condition != ACTION_NORMAL) {
+			// SIG(TERM|USR1|USR2), stop the system
+			if (stopsys_condition != ACTION_NORMAL)
+				state = STATE_STOPSYS;
+			break;
+		case STATE_STOPSYS:
 			// Now we begin to get the system ready for poweroff/reboot/halt
 			alarm(0);
 			char *stopType = "";
@@ -224,8 +241,11 @@ consSkip:;
 			// (again, had to learn that the hard way...)
 			alarm(0);
 			execl(argv[0], argv[0], "stopsys", stopType, NULL);
-			
-		stopsys:;
+
+			// This shouldn't be reached, but we set these anyway to make sure things don't break
+			state = STATE_REEXEC;
+			break;
+		case STATE_REEXEC:
 			// Run /usr/libexec/stage2stopsys using the system /bin/sh
 			int err = stage2stopsys();
 			if (err != 0) { // we handle the error here so we have access to argv
@@ -246,6 +266,9 @@ consSkip:;
 			}
 			// Actually execute the reboot syscall with the given stopsys condition
 			kstop(stopsys_condition);
+			// kstop never returns, so this will never be reached, but again, safety
+			state = STATE_BOOTUP;
+			break;
 		}
 	}
 	// This should never be reached
