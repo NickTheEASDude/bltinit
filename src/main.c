@@ -257,8 +257,6 @@ int main(int argc, char *argv[]) {
 			break;
 		} case STATE_REEXEC: {
 			// The re-exec boundary, run stage2stopsys and call reboot(2)
-
-			// Run /usr/libexec/stage2stopsys using the system /bin/sh
 			int err = stage2stopsys();
 			if (err != 0) { // we handle the error here so we have access to argv
 				broadcast("ERROR: Forking for %s failed: %s\n", S2_STOPSYS, strerror(err));
