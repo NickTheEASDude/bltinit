@@ -27,6 +27,7 @@
 #include <signal.h>
 #include <syslog.h>
 #include <string.h>
+#include <stdbool.h>
 
 #ifdef __linux__
 # include <sys/reboot.h>
@@ -51,6 +52,13 @@ void handleSignals(int sig) {
 		reaped = ACTION_REAP;
 	else if (sig == SIGALRM)
 		alarmTriggered = ACTION_ALARM;
+}
+
+static bool checkStr(const int argc, char *const argv[], const char *cmpStr) {
+	for (int index = 1; index < argc; index++) {
+		if (strcmp(argv[index], cmpStr) == 0) return true;
+	}
+	return false;
 }
 
 int main(int argc, char *argv[]) {
@@ -100,22 +108,51 @@ int main(int argc, char *argv[]) {
 #ifdef __linux__
 	reboot(LINUX_REBOOT_CMD_CAD_OFF);
 #endif
-// This invokes /etc/rc using the system /bin/sh
-	if (startServices() == false) {
-		// If it fails, assume the worst has happened and only /dev/console exists as a tty
-		broadcast("FATAL: rc exited abnormally, launching /bin/sh on primary console\n");
-		loadConsoles(RC_FALL);
-		goto multiSkip;
+	// We're doing this now because the BSDs have very specific expections of how rc(8) is called, so we have to respect that.
+	// But at the same time, we need our own behavior on linux, so we cater to that as well
+	const char *rcType = "autoboot";
+	bool singleUser = (
+		checkStr(argc, argv, "single") ||
+		checkStr(argc, argv, "emergency") ||
+		checkStr(argc, argv, "-s")
+	);
+
+	// This should only run on linux
+	if (singleUser && SU_RC_EXEC && !startServices("single")) broadcast("WARNING: rc exited abnormally, ignoring\n");
+
+	// This loop (which is kind of a state machine) is how we handle single user mode and service startup
+	for (;;) {
+		if (singleUser) { // Spawn single user shell (blocking), and continue with multi-user bootup once it exits
+			broadcast("Entering single user mode\n");
+			suexec();
+			// stopsys_condition is still being caught here, so we skip multi-user mode if it got set
+			if (stopsys_condition != ACTION_NORMAL) goto consSkip;
+			rcType = SU_RC_EXEC ? "multi" : NULL;
+			singleUser = false;
+		}
+
+		// Invoke rc with the system shell (this brings up multi-user mode)
+		if (startServices(rcType) == false) {
+			// If it fails, assume the worst has happened and only /dev/console exists as a tty
+			broadcast("FATAL: rc exited abnormally, falling back to single user mode\n");
+			singleUser = true;
+			continue;
+		}
+
+		// Load the multi-user consoles from rc.consoles
+		broadcast("Spawning consoles\n");
+		if (loadConsoles(RC_CONS) <= 0) {
+			broadcast("ERROR: rc.consoles empty, falling back to single user mode\n");
+			singleUser = true;
+			continue;
+		}
+
+		// At this point, we should be up multi-user and successfully loaded the consoles into memory,
+		// so now we actually spawn them and break out of this loop
+		spawnConsoles();
+		break;
 	}
-	broadcast("Spawning consoles\n");
-	if (loadConsoles(RC_CONS) <= 0) {
-		// Same here
-		broadcast("ERROR: rc.consoles empty, launching /bin/sh on primary console\n");
-		
-		loadConsoles(RC_FALL);
-	}
-multiSkip:
-	spawnConsoles();
+consSkip:;
 	// Set up signal sets for sigsuspend
 	sigset_t blockMask, waitMask;
 	sigemptyset(&blockMask);
@@ -148,6 +185,7 @@ multiSkip:
 				consoleExit(reapPID);
 		}
 
+		// SIG(TERM|USR1|USR2), stop the system
 		if (stopsys_condition != ACTION_NORMAL) {
 			// Now we begin to get the system ready for poweroff/reboot/halt
 			alarm(0);
@@ -176,7 +214,7 @@ multiSkip:
 			alarm(0);
 			execl(argv[0], argv[0], "stopsys", stopType, NULL);
 			
-		stopsys:
+		stopsys:;
 			// Run /usr/libexec/stage2stopsys using the system /bin/sh
 			int err = stage2stopsys();
 			if (err != 0) { // we handle the error here so we have access to argv

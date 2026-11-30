@@ -26,10 +26,13 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <sys/ioctl.h>
+#include <signal.h>
 #include <errno.h>
 #include <stdbool.h>
+extern volatile sig_atomic_t stopsys_condition;
 
-bool startServices(void) {
+bool startServices(const char *rcType) {
 	int err;
 	int attempts = 5;
 retry:;
@@ -77,13 +80,84 @@ retry:;
 			dup2(fd, STDERR_FILENO);
 			if (fd > STDERR_FILENO) close(fd);
 		}
-		execl("/bin/sh", "/bin/sh", RC, (char *) NULL);
+		if (rcType == NULL) execl("/bin/sh", "/bin/sh", RC, (char *) NULL);
+		else execl("/bin/sh", "/bin/sh", RC, rcType, (char *) NULL);
 		int err = errno;
 		broadcast("init: rc execl failed: %s\n", strerror(err));
 		_exit(1);
 	}
 }
 
+void suexec(void) {
+	int err;
+	int attempts = 5;
+retry:;
+	pid_t suPID = fork();
+	if (suPID < 0) {
+		// Again, this should never happen, but we still need a fallback, so we use the same fallback as with startServices
+		err = errno;
+		if (--attempts > 0) {
+			ksleep(1);
+			goto retry;
+		}
+		broadcast("FATAL: Forking for %s failed: %s\n", SUEXEC, strerror(err));
+		broadcast("Falling back to /bin/sh as PID 1. You're on your own...\n");
+		sigUnblock();
+		int fd = open("/dev/console", O_RDWR);
+		if (fd >= 0) {
+			dup2(fd, STDIN_FILENO);
+			dup2(fd, STDOUT_FILENO);
+			dup2(fd, STDERR_FILENO);
+			if (fd > STDERR_FILENO) close(fd);
+		}
+		execl("/bin/sh", "/bin/sh", (char *) NULL);
+		_exit(1);
+	} else if (suPID > 0) {
+		// This is another one of those things where a standard wait loop just won't work, so we use sets like in the main loop
+		sigset_t blockMask, waitMask;
+		sigemptyset(&blockMask);
+		sigaddset(&blockMask, SIGINT);
+		sigaddset(&blockMask, SIGUSR1);
+		sigaddset(&blockMask, SIGUSR2);
+		sigaddset(&blockMask, SIGCHLD);
+		sigemptyset(&waitMask);
+		sigprocmask(SIG_BLOCK, &blockMask, NULL);
+
+		// We enter a reaping loop much like the main one
+		for (;;) {
+			pid_t reapedChild;
+			while ((reapedChild = waitpid(-1, NULL, WNOHANG)) > 0) {
+				if (reapedChild == suPID) goto done;
+			}
+			if (stopsys_condition != ACTION_NORMAL) {
+				kill(-suPID, SIGHUP);
+				goto done;
+			}
+			sigsuspend(&waitMask);
+		}
+	done:;
+		sigprocmask(SIG_UNBLOCK, &blockMask, NULL);
+	} else {
+		// Just like with spawning a getty instance, we need to completely detach from init, so we do the same dance as it
+		sigUnblock();
+		setsid();
+		// Again, same deal, stdio doesn't exist, we have to open it ourselves
+		int fd = open("/dev/console", O_RDWR);
+		if (fd != -1) {
+			// We don't care if we can't take control of the terminal fully, since a basic shell doesn't need it
+			// (job control won't exist, but that should be fine for basic maintenance)
+			ioctl(fd, TIOCSCTTY, 0);
+			dup2(fd, STDIN_FILENO);
+			dup2(fd, STDOUT_FILENO);
+			dup2(fd, STDERR_FILENO);
+			if (fd > STDERR_FILENO) close(fd);
+		}
+		execl("/bin/sh", "/bin/sh", SUEXEC, (char *) NULL);
+		int err = errno;
+		broadcast("init: rc execl failed: %s\n", strerror(err));
+		_exit(1);
+	}
+}
 void stopServices(const char *restrict msg) {
 	int err;
 	int attempts = 5;
@@ -111,7 +185,7 @@ retry:;
 		}
 	} else {
 		sigUnblock();
-		// Again, same deal, stdio doesn't exist, we have to open it ourselves
+		// I think you get the point now...
 		int fd = open("/dev/console", O_RDWR);
 		if (fd != -1) {
 			dup2(fd, STDIN_FILENO);

@@ -1,0 +1,11 @@
+#!/bin/sh
+
+if test -f /etc/bltinit/rc.conf; then
+	SUEXEC=$(. /etc/bltinit/rc.conf > /dev/null 2>&1 && echo "$SINGLE_USER_CMD")
+fi
+if test ! -x "$SUEXEC"; then
+	test -n "$SUEXEC" && echo >&2 "WARNING: file $SUEXEC doesn't exist or isn't executable, falling back to /bin/sh"
+	SUEXEC="/bin/sh"
+fi
+
+exec "$SUEXEC"

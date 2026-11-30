@@ -33,13 +33,18 @@ config.set_quoted(
   'S2_STOPSYS',
   get_option('prefix') / get_option('libexecdir') / 'stage2stopsys'
 )
+config.set_quoted(
+  'SUEXEC',
+  get_option('prefix') / get_option('libexecdir') / 'suexec'
+)
 config.set_quoted('RC', get_option('sysconfdir') / 'rc')
 config.set_quoted('RC_SHUT', get_option('sysconfdir') / 'rc.shutdown')
 config.set_quoted('RC_CONS', get_option('sysconfdir') / 'rc.consoles')
-config.set_quoted(
-  'RC_FALL',
-  get_option('prefix') / get_option('datadir') / 'rc/rc.fallback'
-)
+if get_option('su_rc_exec')
+  config.set('SU_RC_EXEC', 1)
+else
+  config.set('SU_RC_EXEC', 0)
+endif
 
 cc.has_function('vdprintf', required: true)
 

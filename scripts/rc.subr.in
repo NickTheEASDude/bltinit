@@ -28,6 +28,7 @@ LC_ALL=C
 HOME=/
 
 checkyesno() {
+	local val
 	eval val=\$$1
 	if test -z "$val"; then
 		return 1

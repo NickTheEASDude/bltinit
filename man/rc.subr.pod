@@ -27,6 +27,7 @@ This file is where KEYWORDS is parsed (see EXAMPLES in L<rc.d(8)> to see what ke
 =head1 FILES
 
 /etc/rc.subr
+/etc/rc.subr
 
 =head1 SEE ALSO
 

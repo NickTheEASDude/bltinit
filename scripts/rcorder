@@ -32,6 +32,7 @@
 keep=""
 skip=""
 
+OPTIND=1
 while getopts "k:s:" opt; do
 	case "$opt" in
 		k)

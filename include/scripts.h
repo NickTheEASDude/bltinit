@@ -33,12 +33,16 @@
 # define RC_SHUT "/etc/rc.shutdown"
 #endif
 
-#ifndef RC_FALL
-# define RC_FALL "/usr/share/rc/rc.fallback"
-#endif
-
 #ifndef S2_STOPSYS
 # define S2_STOPSYS "/usr/libexec/stage2stopsys"
 #endif
 
+#ifndef SUEXEC
+# define SUEXEC "/usr/libexec/suexec"
 #endif
+
+#ifndef SU_RC_EXEC
+# define SU_RC_EXEC 1
+#endif
+
+#endif // INIT_SCRIPTS_H

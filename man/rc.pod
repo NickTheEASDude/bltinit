@@ -80,6 +80,7 @@ The following is for a daemonizing service, using L<rundaemon(8)>
 	### END rc-info
 	
 	. /etc/rc.subr
+	. /etc/rc.subr
 	name="foo"
 	rcvar="foo_enable"
 	cmd="/sbin/rundaemon"
@@ -97,6 +98,7 @@ The following is for a oneshot script that will also cause the bootup to stop pr
 	# KEYWORDS: oneshot critical
 	### END rc-info
 	
+	. /etc/rc.subr
 	. /etc/rc.subr
 	name="baz"
 	rcvar="baz_enable"
@@ -119,6 +121,7 @@ Example of a pseudo-target (there's nothing special about this script, but it ca
 	# KEYWORDS: oneshot
 	### END rc-info
 	
+	. /etc/rc.subr
 	. /etc/rc.subr
 	name="TARGET"
 	rcvar="TARGET_enable"

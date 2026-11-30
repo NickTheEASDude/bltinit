@@ -18,33 +18,26 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Attach to /dev/console in case init didn't already
+# (of course this implies that /dev/console exists at boot time, which it absolutely should)
 exec < /dev/console > /dev/console 2>&1
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
-# Check if we're booted into single user mode
-case "$1" in
-	single)	
-		# We want the behavior to be different on linux,
-		# since it has different opinions about what single user mode should do
-		if test $(uname) != "Linux"; then
-			exit 0
-		fi
+# Figure out what should be started (a lot of this may be redundant to be honest...)
+OS="$(uname)"
+case "${1}:$OS" in
+	# Linux makes different assumptions about single user mode, so we have to take that into account
+	single:Linux)
 		order=$(/sbin/rcorder -k single @sysconfdir@/rc.d/*)
 		EXIT=$?
 		;;
-	multi)
-		# Again, linux has different assumptions about single user mode,
-		# so we have to treat it differently
-		if test $(uname) = "Linux"; then
-			order=$(/sbin/rcorder -s single @sysconfdir@/rc.d/*)
-			EXIT=$?
-		else
-			order=$(/sbin/rcorder @sysconfdir@/rc.d/*)
-			EXIT=$?
-		fi
+	single:*)
+		exit 0
+		;;
+	multi:Linux)
+		order=$(/sbin/rcorder -s single @sysconfdir@/rc.d/*)
+		EXIT=$?
 		;;
 	*)
-		# Otherwise just the default behavior
 		order=$(/sbin/rcorder @sysconfdir@/rc.d/*)
 		EXIT=$?
 		;;

@@ -1,4 +1,5 @@
-# Fallback console spawning logic for when rc.consoles doesn't exist or is empty.
+#!/bin/sh
+# Sends a signal to init to begin the reboot/halt/poweroff process.
 
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 BLT Sandwich
@@ -16,4 +17,33 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-/dev/console;Y;A;/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+if test $(id -u) -ne 0; then
+	echo "This program must be run as root" >&2
+	exit 1
+fi
+if test $$ -ne 1; then
+	case $1 in
+		"halt")
+			kill -s USR2 1
+			;;
+		"shutdown")
+			kill -s USR1 1
+			;;
+		"reboot")
+			kill -s INT 1
+			;;
+	esac
+	# For convenience symlinks/hardlinks
+	case $0 in
+		*"halt")
+			kill -s USR2 1
+			;;
+		*"shutdown"|*"poweroff")
+			kill -s USR1 1
+			;;
+		*"reboot")
+			kill -s INT 1
+			;;
+	esac
+fi

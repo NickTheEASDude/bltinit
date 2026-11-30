@@ -19,7 +19,8 @@
 #include <sys/types.h>
 #include <stdbool.h>
 
-bool startServices(void);
+void suexec(void);
+bool startServices(const char *rcType);
 void stopServices(const char *restrict msg);
 
 #endif

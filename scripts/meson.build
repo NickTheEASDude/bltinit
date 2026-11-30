@@ -19,13 +19,23 @@
 script_config = configuration_data()
 script_config.set('sysconfdir', get_option('sysconfdir'))
 
-links = ['reboot', 'halt', 'poweroff']
-foreach link: links
+foreach link: ['reboot', 'halt', 'poweroff']
   install_symlink(
     link,
     pointing_to: 'stopsys',
     install_dir: get_option('sbindir')
   )
+endforeach
+
+datafiles={}
+foreach rc_gen: ['rc', 'rc.shutdown', 'rc.subr', 'sysinit', 'suexec']
+  datafiles = datafiles + {
+    rc_gen: configure_file(
+      input: rc_gen + '.in',
+      output: rc_gen,
+      configuration: script_config
+    )
+  }
 endforeach
 if get_option('install_rc_framework')
   install_data(
@@ -33,16 +43,6 @@ if get_option('install_rc_framework')
     install_dir: get_option('sbindir'),
     install_mode: ['rwxr-xr-x', 0, 0]
   )
-  datafiles = {}
-  foreach rc_gen: ['rc', 'rc.shutdown', 'rc.subr', 'sysinit']
-    datafiles = datafiles + {
-      rc_gen: configure_file(
-        input: rc_gen + '.in',
-        output: rc_gen,
-        configuration: script_config
-      )
-    }
-  endforeach
   install_data(
     datafiles['rc'], datafiles['rc.shutdown'],
     install_dir: get_option('sysconfdir'),
@@ -69,7 +69,7 @@ install_data(
   install_mode: ['rwxr-xr-x', 0, 0]
 )
 install_data(
-  'rc.fallback',
-  install_dir: get_option('datadir') / 'rc',
-  install_mode: ['rw-r--r--', 0, 0]
+  datafiles['suexec'],
+  install_dir: get_option('libexecdir'),
+  install_mode: ['rwxr-xr-x', 0, 0]
 )

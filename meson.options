@@ -31,3 +31,9 @@ option('install_rc_framework',
   value: true,
   description: 'Install the rc framework'
 )
+
+option('su_rc_exec',
+  type: 'boolean',
+  value: true,
+  description: 'Execute rc when entering single user mode (this should be disabled when building for BSDs if using the system-provided /etc/rc)'
+)
