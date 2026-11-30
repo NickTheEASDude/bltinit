@@ -85,7 +85,6 @@ A note, the \#\#\# BEGIN rc-info and \#\#\# END rc-info don't mean anything to a
 ### END rc-info
 
 . /etc/rc.subr
-. /etc/rc.subr
 name="thingd"
 rcvar="${name}_enable"
 start_msg="+ Starting thingd"
@@ -104,7 +103,6 @@ run_rc_command "$1"
 # KEYWORDS: oneshot critical
 ### END rc-info
 
-. /etc/rc.subr
 . /etc/rc.subr
 load_rc_config
 name="important_thing"
@@ -133,7 +131,6 @@ run_rc_command "$1"
 ### END rc-info
 
 . /etc/rc.subr
-. /etc/rc.subr
 name="EXTRA"
 rcvar="${name}_enable"
 start_msg="Reached target ${name}"
@@ -150,7 +147,6 @@ run_rc_command "$1"
 # KEYWORDS: daemon
 ### END rc-info
 
-. /etc/rc.subr
 . /etc/rc.subr
 name="elogind"
 rcvar="elogind_enable"
