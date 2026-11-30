@@ -18,7 +18,10 @@
 
 script_config = configuration_data()
 script_config.set('sysconfdir', get_option('sysconfdir'))
-script_config.set('sbindir', get_option('sbindir'))
+script_config.set(
+  'sbindir',
+  get_option('prefix') / get_option('sbindir')
+)
 
 foreach link: ['reboot', 'halt', 'poweroff']
   install_symlink(

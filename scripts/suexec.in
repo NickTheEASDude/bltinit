@@ -7,6 +7,11 @@ fi
 if test ! -x "$SUEXEC"; then
 	test -n "$SUEXEC" && echo >&2 "WARNING: file $SUEXEC doesn't exist or isn't executable, falling back to /bin/sh"
 	SUEXEC="/bin/sh"
+	unset SUEXEC_ARGS
 fi
 
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+HOME=/
+LANG=C.UTF-8
+export PATH HOME LANG
 eval "exec $SUEXEC $SUEXEC_ARGS"

@@ -16,15 +16,41 @@
 
 =head1 NAME
 
-rc.conf - mark services to be enabled/disabled.
+rc.conf - Global configuration file for rc scripts
 
 =head1 DESCRIPTION
 
-I<rc.conf> is the configuration file parsed by B<rc.subr> to see whether or not to run an rc script. Format for this file is key=value, same as in a shell script. The key should match the corresponding rcvar set in the rc script you're trying to enable. If a service's rcvar isn't found in this file, it's implicitly disabled.
+I<rc.conf> is the global configuration file for all rc scripts using L<rc.subr(8)>, as well as the single user logic for L<init(8)>. A lot of the variables you see in this file are up to the individual rc scripts, but there are some that are always important:
+
+=over 4
+
+=item B<rcvar>_enable
+
+This is what enables or disables an individual rc script, with the B<rcvar> part being the rcvar that is set in the script you want to enable. Should be yes, true, on, or 1, if you want it enabled, or no, false, off, or 0, if you want it disabled. all other values are considered falsy, and will print a warning. This is case insensitive
+
+=item CONF_include
+
+This is a colon-separated list of directories to look for additional rc config files. The files must match the name of an existing B<rcvar> that is defined in the master rc.conf. (ie, if you have a SYSTEM_enable, then the file within one of the included directories must be called SYSTEM.conf)
+
+=item SINGLE_USER_CMD
+
+This sets the command to be executed by L<init(8)> I<without arguments> when entering single user mode. B<ADDING ARGUMENTS WILL CAUSE THIS TO FAIL AND FALL BACK TO /bin/sh>
+
+=item SINGLE_USER_CMD_ARGS
+
+This is where you set the arguments passed to SINGLE_USER_CMD. This can include quoted, spaced strings, it will parse correctly.
+
+=back
 
 =head1 FILES
 
-/etc/rc.conf
+=over 4
+
+=item /etc/rc.conf
+
+=item /etc/rc.conf.d/
+
+=back
 
 =head1 EXAMPLES
 
@@ -36,11 +62,17 @@ I<rc.conf> is the configuration file parsed by B<rc.subr> to see whether or not 
 
 =item baz_enable="NO"
 
+=item CONF_include="/etc/rc.conf.d"
+
+=item SINGLE_USER_CMD="/sbin/sulogin"
+
+=item SINGLE_USER_CMD_ARGS="-e"
+
 =back
 
 =head1 SEE ALSO
 
-L<rc(8)>
+L<rc.subr(8)>, L<init(8)>
 
 =head1 AUTHOR
 
