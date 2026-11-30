@@ -45,8 +45,8 @@ volatile sig_atomic_t alarmTriggered = ACTION_NORMAL;
 sigset_t blockMask, waitMask;
 
 // The variables needed for the state machine
-state_t state = STATE_BOOTUP;
-suser_t single = SINGLE_TEMP;
+static state_t state = STATE_BOOTUP;
+static suser_t single = SINGLE_TEMP;
 
 // We only set the sig atomics in the handler to be thread safe
 void handleSignals(int sig) {
@@ -198,7 +198,7 @@ int main(int argc, char *argv[]) {
 			state = STATE_NORMAL;
 			break;
 		} case STATE_NORMAL: {
-			// This is where init spends most of it's time, reap processes, check signal vars
+			// This is where init spends most of its time, reap processes, check signal vars
 			sigprocmask(SIG_BLOCK, &blockMask, NULL);
 
 			// This puts init into a blocking state until a caught signal changes either of the sigatomic vars
