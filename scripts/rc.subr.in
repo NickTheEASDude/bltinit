@@ -56,10 +56,10 @@ load_rc_config() {
 		IFS=":"
 		for include in $CONF_include; do
 			IFS="$OLD_IFS"
-			for conf in "$CONF_include"/*.conf; do
-				confvar="${conf##${include}/}"
-				checkyesno "${confvar%.conf}_enable" \
-					&& test -f "$conf" && . "$conf"
+			for conf in "$include"/*.conf; do
+				test -f "$conf" || continue
+				confvar="${conf##*/}"
+				checkyesno "${confvar%.conf}_enable" && . "$cconf"
 			done
 			IFS=":"
 		done

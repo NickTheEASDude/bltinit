@@ -26,7 +26,7 @@ I<rc.conf> is the global configuration file for all rc scripts using L<rc.subr(8
 
 =item B<rcvar>_enable
 
-This is what enables or disables an individual rc script, with the B<rcvar> part being the rcvar that is set in the script you want to enable. Should be yes, true, on, or 1, if you want it enabled, or no, false, off, or 0, if you want it disabled. all other values are considered falsy, and will print a warning. This is case insensitive
+This is what enables or disables an individual rc script, with the B<rcvar> part being the rcvar that is set in the script you want to enable. Should be yes, true, on, or 1, if you want it enabled, or no, false, off, or 0, if you want it disabled. All other values are considered falsy, and will print a warning. This is case insensitive.
 
 =item CONF_include
 
@@ -34,7 +34,7 @@ This is a colon-separated list of directories to look for additional rc config f
 
 =item SINGLE_USER_CMD
 
-This sets the command to be executed by L<init(8)> I<without arguments> when entering single user mode. B<ADDING ARGUMENTS WILL CAUSE THIS TO FAIL AND FALL BACK TO /bin/sh>
+This sets the command to be executed by L<init(8)> I<without arguments> when entering single user mode. B<ADDING ARGUMENTS WILL CAUSE THIS TO FAIL AND FALL BACK TO /bin/sh>.
 
 =item SINGLE_USER_CMD_ARGS
 
