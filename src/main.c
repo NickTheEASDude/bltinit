@@ -131,7 +131,10 @@ int main(int argc, char *argv[]) {
 			// stopsys_condition is still being caught here, so we skip multi-user mode if it got set
 			if (stopsys_condition != ACTION_NORMAL) goto consSkip;
 			if (staySingle) {
+				// If this time bit wasn't here, there'd be a chance of throttling
 				if (time(NULL) - startTime < 2) ksleep(1);
+				// Also, we recheck stopsys_condition here because it might be set during sleep
+				if (stopsys_condition != ACTION_NORMAL) goto consSkip;
 				continue;
 			}
 			rcType = SU_RC_EXEC ? "multi" : NULL;

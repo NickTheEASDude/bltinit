@@ -130,7 +130,7 @@ retry:;
 				if (reapedChild == suPID) goto done;
 			}
 			if (stopsys_condition != ACTION_NORMAL) {
-				kill(-suPID, SIGHUP);
+				if (kill(-suPID, SIGHUP) < 0) kill(suPID, SIGHUP);
 				goto done;
 			}
 			sigsuspend(&waitMask);
