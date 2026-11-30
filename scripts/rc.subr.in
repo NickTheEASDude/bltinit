@@ -191,11 +191,10 @@ run_rc_command() {
 				if test $rc -ne 0; then
 					# This is where importance is critical
 					if test "$importance" = "critical"; then
-						echo "CRITICAL: $name failed to complete" >&2
+						echo >&2 "CRITICAL: $name failed to complete"
 						exit 1
-					else
-						echo "$name failed to complete" >&2
 					fi
+					echo >&2 "ERROR: $name failed to complete"
 				fi
 			elif test "$type" = "daemon"; then
 				# Since starting daemons twice is USUALLY a bad idea, we implement this check
@@ -229,10 +228,10 @@ run_rc_command() {
 					# Very important, since it wasn't stopped through run_rc_command, stop_cgroup has to be invoked here
 					stop_cgroup
 					if test "$importance" = "critical"; then
-						echo "CRITICAL: $name failed to start" >&2
+						echo >&2 "CRITICAL: $name failed to start"
 						exit 1
 					fi
-					echo "ERROR: $name failed to start" >&2
+					echo >&2 "ERROR: $name failed to start"
 				fi
 			fi
 			;;
