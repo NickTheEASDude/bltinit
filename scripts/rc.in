@@ -20,9 +20,37 @@
 # Attach to /dev/console in case init didn't already
 exec < /dev/console > /dev/console 2>&1
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-# Get the execution order of the rc scripts
-order=$(/sbin/rcorder @sysconfdir@/rc.d/*)
-if test $? -ne 0; then
+
+# Check if we're booted into single user mode
+case "$1" in
+	single)	
+		# We want the behavior to be different on linux,
+		# since it has different opinions about what single user mode should do
+		if test $(uname) != "Linux"; then
+			exit 0
+		fi
+		order=$(/sbin/rcorder -k single @sysconfdir@/rc.d/*)
+		EXIT=$?
+		;;
+	multi)
+		# Again, linux has different assumptions about single user mode,
+		# so we have to treat it differently
+		if test $(uname) = "Linux"; then
+			order=$(/sbin/rcorder -s single @sysconfdir@/rc.d/*)
+			EXIT=$?
+		else
+			order=$(/sbin/rcorder @sysconfdir@/rc.d/*)
+			EXIT=$?
+		fi
+		;;
+	*)
+		# Otherwise just the default behavior
+		order=$(/sbin/rcorder @sysconfdir@/rc.d/*)
+		EXIT=$?
+		;;
+esac
+# We now have the order of the rc scripts to be executed
+if test $EXIT -ne 0; then
 	echo >&2 "rc: rcorder failed."
 	exit 1
 fi
