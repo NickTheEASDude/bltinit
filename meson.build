@@ -18,7 +18,7 @@
 
 project(
   'bltinit', 'c',
-  version: '2.5.7', meson_version: '>=1.3.0',
+  version: '2.5.8', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 cc = meson.get_compiler('c')
