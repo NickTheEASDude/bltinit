@@ -28,6 +28,7 @@
 #include <syslog.h>
 #include <string.h>
 #include <stdbool.h>
+#include <time.h>
 
 #ifdef __linux__
 # include <sys/reboot.h>
@@ -125,10 +126,14 @@ int main(int argc, char *argv[]) {
 	for (;;) {
 		if (singleUser) { // Spawn single user shell (blocking), and continue with multi-user bootup once it exits
 			broadcast("Entering single user mode\n");
+			time_t startTime = time(NULL);
 			suexec();
 			// stopsys_condition is still being caught here, so we skip multi-user mode if it got set
 			if (stopsys_condition != ACTION_NORMAL) goto consSkip;
-			if (staySingle) continue;
+			if (staySingle) {
+				if (time(NULL) - startTime < 2) ksleep(1);
+				continue;
+			}
 			rcType = SU_RC_EXEC ? "multi" : NULL;
 			singleUser = false;
 		}
