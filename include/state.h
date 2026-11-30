@@ -17,7 +17,7 @@
 #ifndef INIT_STATE_H
 #define INIT_STATE_H
 
-#include <stddef.h>
+#include <sys/types.h>
 
 typedef enum {
 	STATE_BOOTUP,

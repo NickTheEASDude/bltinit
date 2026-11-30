@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef INIT_ACTION_H
-#define INIT_ACTION_H
+#ifndef INIT_SIGTYPES_H
+#define INIT_SIGTYPES_H
 
 #include <signal.h>
 #include <stddef.h>
@@ -35,4 +35,7 @@ static inline void sigUnblock(void) {
 	sigprocmask(SIG_SETMASK, &empty, NULL);
 }
 
-#endif
+extern volatile sig_atomic_t reaped, stopsys_condition, alarmTriggered;
+extern sigset_t blockMask, waitMask;
+
+#endif // INIT_SIGTYPES_H

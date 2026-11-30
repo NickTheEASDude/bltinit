@@ -22,7 +22,7 @@
 // Do note that further testing is encouraged for anybody who uses this program.
 
 #include "tty.h"
-#include "action.h"
+#include "sigtypes.h"
 #include <signal.h>
 #include <fcntl.h>
 #include <stdio.h>

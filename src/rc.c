@@ -17,7 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "scripts.h"
-#include "action.h"
+#include "sigtypes.h"
 #include "tty.h"
 #include "rc.h"
 #include "shutdown.h"
@@ -30,7 +30,6 @@
 #include <signal.h>
 #include <errno.h>
 #include <stdbool.h>
-extern volatile sig_atomic_t stopsys_condition;
 
 bool startServices(const char *rcType) {
 	int err;
@@ -114,13 +113,6 @@ retry:;
 		_exit(1);
 	} else if (suPID > 0) {
 		// This is another one of those things where a standard wait loop just won't work, so we use sets like in the main loop
-		sigset_t blockMask, waitMask;
-		sigemptyset(&blockMask);
-		sigaddset(&blockMask, SIGINT);
-		sigaddset(&blockMask, SIGUSR1);
-		sigaddset(&blockMask, SIGUSR2);
-		sigaddset(&blockMask, SIGCHLD);
-		sigemptyset(&waitMask);
 		sigprocmask(SIG_BLOCK, &blockMask, NULL);
 
 		// We enter a reaping loop much like the main one

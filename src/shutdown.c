@@ -18,7 +18,7 @@
 
 #include "scripts.h"
 #include "shutdown.h"
-#include "action.h"
+#include "sigtypes.h"
 #include "tty.h"
 #include <signal.h>
 #include <stdio.h>

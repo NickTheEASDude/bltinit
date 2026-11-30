@@ -19,7 +19,7 @@
 #include "scripts.h"
 #include "tty.h"
 #include "rc.h"
-#include "action.h"
+#include "sigtypes.h"
 #include "shutdown.h"
 #include "state.h"
 #include <unistd.h>
@@ -38,11 +38,15 @@
 # include <errno.h>
 #endif
 
+// These are for the signal handlers
 volatile sig_atomic_t reaped = ACTION_NORMAL;
 volatile sig_atomic_t stopsys_condition = ACTION_NORMAL;
 volatile sig_atomic_t alarmTriggered = ACTION_NORMAL;
-volatile state_t state = STATE_BOOTUP;
-volatile suser_t single = SINGLE_TEMP;
+sigset_t blockMask, waitMask;
+
+// The variables needed for the state machine
+state_t state = STATE_BOOTUP;
+suser_t single = SINGLE_TEMP;
 
 // We only set the sig atomics in the handler to be thread safe
 void handleSignals(int sig) {
@@ -94,17 +98,30 @@ int main(int argc, char *argv[]) {
 	sigaction(SIGUSR2, &sa, NULL);
 	sigaction(SIGCHLD, &sa, NULL);
 	sigaction(SIGALRM, &sa, NULL);
+
+	// Set up signal sets for sigsuspend
+	sigemptyset(&blockMask);
+	sigaddset(&blockMask, SIGINT);
+	sigaddset(&blockMask, SIGUSR1);
+	sigaddset(&blockMask, SIGUSR2);
+	sigaddset(&blockMask, SIGCHLD);
+	sigaddset(&blockMask, SIGALRM);
+	sigemptyset(&waitMask);
+
+	// At this point we now enter a state machine, with each state being a different stage that the system could be in
 	for (;;) {
 		switch (state) {
-		case STATE_BOOTUP:
+		case STATE_BOOTUP: {
+			// The initial state, this is where signal handlers are setup, and where checks for re-exec and single user are performed
 			if (argc > 1 && strcmp(argv[1], "stopsys") == 0) {
-				// This only executes during poweroff/reboot/halt,
-				// see where the re-exec occurs for the explanation as to why this needs to be done
 				sa.sa_handler = SIG_IGN;
 				sigaction(SIGINT, &sa, NULL);
 				sigaction(SIGUSR1, &sa, NULL);
 				sigaction(SIGUSR2, &sa, NULL);
 				sigaction(SIGALRM, &sa, NULL);
+				
+				// This only executes during poweroff/reboot/halt,
+				// see where the re-exec occurs for the explanation as to why this needs to be done
 				if (argc > 2) {
 					if (strcmp(argv[2], "reboot") == 0)
 						stopsys_condition = ACTION_REBOOT;
@@ -120,9 +137,8 @@ int main(int argc, char *argv[]) {
 	#ifdef __linux__
 			reboot(LINUX_REBOOT_CMD_CAD_OFF);
 	#endif
-			// We're doing this now because the BSDs have very specific expections of how rc(8) is called, so we have to respect that.
-			// But at the same time, we need our own behavior on linux, so we cater to that as well
-			rcType = "autoboot";
+
+			// This checks if the user requested single user mode as a boot parameter
 			bool singleUser = (
 				checkStr(argc, argv, "single") ||
 				checkStr(argc, argv, "emergency") ||
@@ -139,11 +155,12 @@ int main(int argc, char *argv[]) {
 			}
 			state = STATE_SERVICES;
 			break;
-		case STATE_SINGLE:
+		} case STATE_SINGLE: {
+			// Single user mode, start single user services (if enabled) & execute suexec, which usually starts a shell or sulogin
 			broadcast("Entering single user mode\n");
 			time_t startTime = time(NULL);
 			suexec();
-			// stopsys_condition is still being caught here, so we skip multi-user mode if it got set
+			// stopsys_condition is still being caught here, so we skip straight to stopsys if it got set
 			if (stopsys_condition != ACTION_NORMAL) {
 				state = STATE_STOPSYS;
 				break;
@@ -158,7 +175,8 @@ int main(int argc, char *argv[]) {
 			rcType = SU_RC_EXEC ? "multi" : NULL;
 			state = STATE_SERVICES;
 			break;
-		case STATE_SERVICES:
+		} case STATE_SERVICES: {
+			// Initialize multi-user mode, start rc and spawn consoles
 			if (startServices(rcType) == false) {
 				broadcast("FATAL: rc exited abnormally, falling back to single user mode\n");
 				state = STATE_SINGLE;
@@ -179,16 +197,8 @@ int main(int argc, char *argv[]) {
 			spawnConsoles();
 			state = STATE_NORMAL;
 			break;
-		case STATE_NORMAL:
-			// Set up signal sets for sigsuspend
-			sigset_t blockMask, waitMask;
-			sigemptyset(&blockMask);
-			sigaddset(&blockMask, SIGINT);
-			sigaddset(&blockMask, SIGUSR1);
-			sigaddset(&blockMask, SIGUSR2);
-			sigaddset(&blockMask, SIGCHLD);
-			sigaddset(&blockMask, SIGALRM);
-			sigemptyset(&waitMask);
+		} case STATE_NORMAL: {
+			// This is where init spends most of it's time, reap processes, check signal vars
 			sigprocmask(SIG_BLOCK, &blockMask, NULL);
 
 			// This puts init into a blocking state until a caught signal changes either of the sigatomic vars
@@ -214,8 +224,8 @@ int main(int argc, char *argv[]) {
 			if (stopsys_condition != ACTION_NORMAL)
 				state = STATE_STOPSYS;
 			break;
-		case STATE_STOPSYS:
-			// Now we begin to get the system ready for poweroff/reboot/halt
+		} case STATE_STOPSYS: {
+			// Powerdown state, get the system ready for a poweroff/reboot/halt
 			alarm(0);
 			char *stopType = "";
 			openlog("init", LOG_PID | LOG_CONS, LOG_DAEMON);
@@ -245,7 +255,9 @@ int main(int argc, char *argv[]) {
 			// This shouldn't be reached, but we set these anyway to make sure things don't break
 			state = STATE_REEXEC;
 			break;
-		case STATE_REEXEC:
+		} case STATE_REEXEC: {
+			// The re-exec boundary, run stage2stopsys and call reboot(2)
+
 			// Run /usr/libexec/stage2stopsys using the system /bin/sh
 			int err = stage2stopsys();
 			if (err != 0) { // we handle the error here so we have access to argv
@@ -264,12 +276,15 @@ int main(int argc, char *argv[]) {
 				ksleep(1);
 #endif
 			}
+
 			// Actually execute the reboot syscall with the given stopsys condition
 			kstop(stopsys_condition);
-			// kstop never returns, so this will never be reached, but again, safety
-			state = STATE_BOOTUP;
-			break;
-		}
+			// kstop never returns, so this will never be reached, but humor is good
+			broadcast("FATAL: You somehow caused a function that physically can't return to return.\n");
+			broadcast("Init will exit in 5 seconds, and the kernel will panic. :/\n");
+			ksleep(5);
+			return 1;
+		}}
 	}
 	// This should never be reached
 	return 1;
