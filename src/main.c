@@ -136,7 +136,7 @@ int main(int argc, char *argv[]) {
 			// Some systems don't put init in its own session, so we do that here
 			if (setsid() < 0) {
 				int err = errno;
-				if (err != EPERM && getsid(0) != 1)
+				if (err != EPERM || getsid(0) != 1)
 					broadcast("WARNING: setsid() failed: %s\n", strerror(err));
 			}
 	#ifdef HAVE_SETLOGIN
