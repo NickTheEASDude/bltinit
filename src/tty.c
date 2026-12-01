@@ -21,6 +21,7 @@
 // and has proven to be fully functional without major bugs.
 // Do note that further testing is encouraged for anybody who uses this program.
 
+#include "configdef.h"
 #include "tty.h"
 #include "sigtypes.h"
 #include <signal.h>
@@ -162,7 +163,7 @@ bool execGetty(console_t *c) {
 	} else {
 		sigUnblock();
 		// We need to completely detach from init, so that involves getting a new session id and controlling terminal
-#ifndef __linux__
+#ifdef HAVE_REVOKE
 		revoke(c->device);
 #endif
 		setsid();

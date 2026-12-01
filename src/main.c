@@ -16,7 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#include "scripts.h"
+#include "configdef.h"
 #include "tty.h"
 #include "rc.h"
 #include "sigtypes.h"
@@ -176,7 +176,7 @@ int main(int argc, char *argv[]) {
 			state = STATE_RUNCOM;
 			break;
 		} case STATE_RUNCOM: {
-			// Initialize multi-user mode, start rc and spawn consoles
+			// Initialize multi-user mode, start rc
 			if (startServices(rcType) == false) {
 				broadcast("FATAL: rc exited abnormally, falling back to single user mode\n");
 				state = STATE_SINGLE;
@@ -223,7 +223,7 @@ int main(int argc, char *argv[]) {
 					consoleExit(reapPID);
 			}
 
-			// SIG(TERM|USR1|USR2), stop the system
+			// SIG(INT|USR1|USR2), stop the system
 			if (stopsys_condition != ACTION_NORMAL)
 				state = STATE_CKILL;
 			break;
@@ -231,7 +231,7 @@ int main(int argc, char *argv[]) {
 			// Send SIGHUP to every console
 			broadcast("Sending SIGHUP to active consoles\n");
 			for (int i = 0; i < nConsoles; i++) {
-				if (consoles[i].pid > 1) kill(consoles[i].pid, SIGHUP);
+				if (consoles[i].pid > 1) kill(-(consoles[i].pid), SIGHUP);
 			}
 			state = STATE_STOPSYS;
 			break;

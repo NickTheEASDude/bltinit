@@ -16,7 +16,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#include "scripts.h"
+#include "configdef.h"
 #include "sigtypes.h"
 #include "tty.h"
 #include "rc.h"
@@ -132,7 +132,7 @@ retry:;
 	} else {
 		// Just like with spawning a getty instance, we need to completely detach from init, so we do the same dance as it
 		sigUnblock();
-#ifndef __linux__
+#ifdef HAVE_REVOKE
 		// revoke(2) doesn't exist on linux, but it's needed on the BSDs
 		revoke("/dev/console");
 #endif
@@ -150,7 +150,7 @@ retry:;
 		}
 		execl("/bin/sh", "/bin/sh", SUEXEC, (char *) NULL);
 		int err = errno;
-		broadcast("init: rc execl failed: %s\n", strerror(err));
+		broadcast("init: suexec execl failed: %s\n", strerror(err));
 		_exit(1);
 	}
 }

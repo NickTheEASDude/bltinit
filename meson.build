@@ -18,7 +18,7 @@
 
 project(
   'bltinit', 'c',
-  version: '2.6.4', meson_version: '>=1.3.0',
+  version: '2.6.5', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 cc = meson.get_compiler('c')
@@ -45,7 +45,9 @@ if get_option('su_rc_exec')
 else
   config.set('SU_RC_EXEC', 0)
 endif
-
+if cc.has_function('revoke', prefix: '#include <unistd.h>', required: false)
+  config.set('HAVE_REVOKE', 1)
+endif
 cc.has_function('vdprintf', required: true)
 
 if get_option('manpages')

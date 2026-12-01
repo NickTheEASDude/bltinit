@@ -14,8 +14,8 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef INIT_SCRIPTS_H
-#define INIT_SCRIPTS_H
+#ifndef INIT_CONFIGDEF_H
+#define INIT_CONFIGDEF_H
 
 #ifdef HAVE_CONFIG_H
 # include "config.h"
@@ -45,4 +45,4 @@
 # define SU_RC_EXEC 1
 #endif
 
-#endif // INIT_SCRIPTS_H
+#endif // INIT_CONFIGDEF_H
