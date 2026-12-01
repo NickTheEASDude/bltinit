@@ -153,7 +153,7 @@ int main(int argc, char *argv[]) {
 				single = SINGLE_TEMP;
 				break;
 			}
-			state = STATE_SERVICES;
+			state = STATE_RUNCOM;
 			break;
 		} case STATE_SINGLE: {
 			// Single user mode, start single user services (if enabled) & execute suexec, which usually starts a shell or sulogin
@@ -173,9 +173,9 @@ int main(int argc, char *argv[]) {
 				break;
 			}
 			rcType = SU_RC_EXEC ? "multi" : NULL;
-			state = STATE_SERVICES;
+			state = STATE_RUNCOM;
 			break;
-		} case STATE_SERVICES: {
+		} case STATE_RUNCOM: {
 			// Initialize multi-user mode, start rc and spawn consoles
 			if (startServices(rcType) == false) {
 				broadcast("FATAL: rc exited abnormally, falling back to single user mode\n");
@@ -183,6 +183,9 @@ int main(int argc, char *argv[]) {
 				single = SINGLE_TEMP;
 				break;
 			}
+			state = STATE_CSPAWN;
+			break;
+		} case STATE_CSPAWN: {
 			// Load the multi-user consoles from rc.consoles
 			broadcast("Spawning consoles\n");
 			if (loadConsoles(RC_CONS) <= 0) {
@@ -222,7 +225,15 @@ int main(int argc, char *argv[]) {
 
 			// SIG(TERM|USR1|USR2), stop the system
 			if (stopsys_condition != ACTION_NORMAL)
-				state = STATE_STOPSYS;
+				state = STATE_CKILL;
+			break;
+		} case STATE_CKILL: {
+			// Send SIGHUP to every console
+			broadcast("Sending SIGHUP to active consoles\n");
+			for (int i = 0; i < nConsoles; i++) {
+				if (consoles[i].pid > 1) kill(consoles[i].pid, SIGHUP);
+			}
+			state = STATE_STOPSYS;
 			break;
 		} case STATE_STOPSYS: {
 			// Powerdown state, get the system ready for a poweroff/reboot/halt
