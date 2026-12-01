@@ -162,6 +162,9 @@ bool execGetty(console_t *c) {
 	} else {
 		sigUnblock();
 		// We need to completely detach from init, so that involves getting a new session id and controlling terminal
+#ifndef __linux__
+		revoke(c->device);
+#endif
 		setsid();
 		char prog[513];
 		strncpy(prog, c->prog, 512);

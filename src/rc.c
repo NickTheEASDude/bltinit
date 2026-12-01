@@ -132,9 +132,13 @@ retry:;
 	} else {
 		// Just like with spawning a getty instance, we need to completely detach from init, so we do the same dance as it
 		sigUnblock();
+#ifndef __linux__
+		// revoke(2) doesn't exist on linux, but it's needed on the BSDs
+		revoke("/dev/console");
+#endif
 		setsid();
 		// Again, same deal, stdio doesn't exist, we have to open it ourselves
-		int fd = open("/dev/console", O_RDWR);
+		int fd = open("/dev/console", O_RDWR | O_NOCTTY);
 		if (fd != -1) {
 			// We don't care if we can't take control of the terminal fully, since a basic shell doesn't need it
 			// (job control won't exist, but that should be fine for basic maintenance)
