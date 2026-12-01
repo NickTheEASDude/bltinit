@@ -30,12 +30,12 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
+#include <errno.h>
 
 #ifdef __linux__
 # include <sys/reboot.h>
 # include <sys/mount.h>
 # include <linux/reboot.h>
-# include <errno.h>
 #endif
 
 // These are for the signal handlers
@@ -134,7 +134,11 @@ int main(int argc, char *argv[]) {
 				break;
 			}
 			// Some systems don't put init in its own session, so we do that here
-			setsid();
+			if (setsid() < 0) {
+				int err = errno;
+				if (err != EPERM && getsid(0) != 1)
+					broadcast("WARNING: setsid() failed: %s\n", strerror(err));
+			}
 	#ifdef HAVE_SETLOGIN
 			// This call to setlogin is needed on BSD systems, otherwise some rc scripts or single user mode programs freak out
 			setlogin("root");

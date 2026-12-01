@@ -16,6 +16,35 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+config = configuration_data()
+config.set_quoted(
+  'S2_STOPSYS',
+  get_option('prefix') / get_option('libexecdir') / 'stage2stopsys'
+)
+config.set_quoted(
+  'SUEXEC',
+  get_option('prefix') / get_option('libexecdir') / 'suexec'
+)
+config.set_quoted('RC', get_option('sysconfdir') / 'rc')
+config.set_quoted('RC_SHUT', get_option('sysconfdir') / 'rc.shutdown')
+config.set_quoted('RC_CONS', get_option('sysconfdir') / 'rc.consoles')
+if get_option('su_rc_exec')
+  config.set('SU_RC_EXEC', 1)
+else
+  config.set('SU_RC_EXEC', 0)
+endif
+
+# Set some BSD-specific functions if they exist
+if cc.has_function('revoke', prefix: '#include <unistd.h>', required: false)
+  config.set('HAVE_REVOKE', 1)
+endif
+if cc.has_function('setlogin', prefix: '#include <unistd.h>', required: false)
+  config.set('HAVE_SETLOGIN', 1)
+endif
+
+# vdprintf absolutely has to exist, we don't compile without it
+cc.has_function('vdprintf', required: true)
+
 configure_file(
   output: 'config.h',
   configuration: config,

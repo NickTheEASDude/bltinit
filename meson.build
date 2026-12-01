@@ -18,7 +18,7 @@
 
 project(
   'bltinit', 'c',
-  version: '2.6.7', meson_version: '>=1.3.0',
+  version: '2.6.8', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 cc = meson.get_compiler('c')
@@ -28,34 +28,7 @@ if host_machine.system() not in supported
   error('Host OS type not supported by this project.')
 endif
 includes = include_directories('include')
-config = configuration_data()
-config.set_quoted(
-  'S2_STOPSYS',
-  get_option('prefix') / get_option('libexecdir') / 'stage2stopsys'
-)
-config.set_quoted(
-  'SUEXEC',
-  get_option('prefix') / get_option('libexecdir') / 'suexec'
-)
-config.set_quoted('RC', get_option('sysconfdir') / 'rc')
-config.set_quoted('RC_SHUT', get_option('sysconfdir') / 'rc.shutdown')
-config.set_quoted('RC_CONS', get_option('sysconfdir') / 'rc.consoles')
-if get_option('su_rc_exec')
-  config.set('SU_RC_EXEC', 1)
-else
-  config.set('SU_RC_EXEC', 0)
-endif
 
-# Set some BSD-specific functions if they exist
-if cc.has_function('revoke', prefix: '#include <unistd.h>', required: false)
-  config.set('HAVE_REVOKE', 1)
-endif
-if cc.has_function('setlogin', prefix: '#include <unistd.h>', required: false)
-  config.set('HAVE_SETLOGIN', 1)
-endif
-
-# vdprintf absolutely has to exist, we don't compile without it
-cc.has_function('vdprintf', required: true)
 
 if get_option('manpages')
   pod2man = find_program('pod2man', required: true)
