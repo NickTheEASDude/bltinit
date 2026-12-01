@@ -21,14 +21,14 @@ project(
   version: '2.6.8', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
+
 cc = meson.get_compiler('c')
 add_project_arguments('-DHAVE_CONFIG_H', '-Wno-unused-result', language: ['c', 'cpp'])
+
 supported = ['linux', 'freebsd', 'netbsd', 'dragonfly']
 if host_machine.system() not in supported
   error('Host OS type not supported by this project.')
 endif
-includes = include_directories('include')
-
 
 if get_option('manpages')
   pod2man = find_program('pod2man', required: true)
@@ -36,8 +36,10 @@ if get_option('manpages')
 endif
 
 if get_option('build_init')
+  includes = include_directories('include')
   subdir('src')
 else
   warning('Not building the init binary. This is not recommended unless you absolutely know what you\'re doing!')
 endif
+
 subdir('scripts')
