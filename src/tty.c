@@ -164,9 +164,14 @@ bool execGetty(console_t *c) {
 		sigUnblock();
 		// We need to completely detach from init, so that involves getting a new session id and controlling terminal
 #ifdef HAVE_REVOKE
+		// revoke(2) doesn't exist on linux, but it's needed on the BSDs
 		revoke(c->device);
 #endif
 		setsid();
+#ifdef HAVE_SETLOGIN
+		// Same deal here with setlogin(2)
+		setlogin("root");
+#endif
 		char prog[513];
 		strncpy(prog, c->prog, 512);
 		char *args[513];

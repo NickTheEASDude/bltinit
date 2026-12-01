@@ -18,7 +18,7 @@
 
 project(
   'bltinit', 'c',
-  version: '2.6.5', meson_version: '>=1.3.0',
+  version: '2.6.6', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 cc = meson.get_compiler('c')
@@ -45,9 +45,16 @@ if get_option('su_rc_exec')
 else
   config.set('SU_RC_EXEC', 0)
 endif
+
+# Set some BSD-specific functions if they exist
 if cc.has_function('revoke', prefix: '#include <unistd.h>', required: false)
   config.set('HAVE_REVOKE', 1)
 endif
+if cc.has_function('setlogin', prefix: '#include <unistd.h>', required: false)
+  config.set('HAVE_SETLOGIN', 1)
+endif
+
+# vdprintf absolutely has to exist, we don't compile without it
 cc.has_function('vdprintf', required: true)
 
 if get_option('manpages')

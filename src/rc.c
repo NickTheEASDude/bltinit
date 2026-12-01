@@ -137,6 +137,10 @@ retry:;
 		revoke("/dev/console");
 #endif
 		setsid();
+#ifdef HAVE_SETLOGIN
+		// Same deal here with setlogin(2)
+		setlogin("root");
+#endif
 		// Again, same deal, stdio doesn't exist, we have to open it ourselves
 		int fd = open("/dev/console", O_RDWR | O_NOCTTY);
 		if (fd != -1) {
