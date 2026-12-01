@@ -133,6 +133,12 @@ int main(int argc, char *argv[]) {
 				state = STATE_REEXEC;
 				break;
 			}
+			// Some systems don't put init in its own session, so we do that here
+			setsid();
+	#ifdef HAVE_SETLOGIN
+			// This call to setlogin is needed on BSD systems, otherwise some rc scripts or single user mode programs freak out
+			setlogin("root");
+	#endif
 			// The BSDs do this for us, only linux needs to set this
 	#ifdef __linux__
 			reboot(LINUX_REBOOT_CMD_CAD_OFF);
