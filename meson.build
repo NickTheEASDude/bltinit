@@ -18,12 +18,12 @@
 
 project(
   'bltinit', 'c',
-  version: '2.6.9', meson_version: '>=1.3.0',
+  version: '2.6.10', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 
 cc = meson.get_compiler('c')
-add_project_arguments('-DHAVE_CONFIG_H', '-Wno-unused-result', language: ['c', 'cpp'])
+add_project_arguments('-DHAVE_CONFIG_H', '-Wno-unused-result', language: ['c'])
 
 supported = ['linux', 'freebsd', 'netbsd', 'dragonfly']
 if host_machine.system() not in supported

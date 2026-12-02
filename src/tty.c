@@ -170,7 +170,7 @@ static bool execGetty(console_t *c) {
 		char *args[513];
 		int count = 0;
 		char *tokPtr;
-		for (char *tok = strtok_r(prog, " ", &tokPtr); tok != NULL; tok = strtok_r(NULL, " ", &tokPtr)) args[count++] = tok;
+		for (char *tok = strtok_r(prog, " \t", &tokPtr); tok != NULL; tok = strtok_r(NULL, " \t", &tokPtr)) args[count++] = tok;
 		args[count] = NULL;
 
 		// If somehow the loadConsoles check for an empty program line fails, we also check here
