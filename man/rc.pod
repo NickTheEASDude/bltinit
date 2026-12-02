@@ -78,13 +78,13 @@ The following is for a daemonizing service, using L<rundaemon(8)>
 	# REQUIRES: bar
 	# KEYWORDS: daemon
 	### END rc-info
-	
+
 	. /etc/rc.subr
 	name="foo"
 	rcvar="foo_enable"
 	cmd="/sbin/rundaemon"
 	cmd_args="bar --foreground"
-	
+
 	run_rc_command "$1"
 
 The following is for a oneshot script that will also cause the bootup to stop prematurely if it fails
@@ -96,7 +96,7 @@ The following is for a oneshot script that will also cause the bootup to stop pr
 	# BEFORE: bar
 	# KEYWORDS: oneshot critical
 	### END rc-info
-	
+
 	. /etc/rc.subr
 	name="baz"
 	rcvar="baz_enable"
@@ -105,7 +105,7 @@ The following is for a oneshot script that will also cause the bootup to stop pr
 		touch /tmp/bar || return 1
 		rm /tmp/bar || return 1
 	}
-	
+
 	run_rc_command "$1"
 
 You can also provide a stop command by defining the stop_cmd() function in the rc script, but it's not required (there's a default fallback for daemonizing scripts. Nothing is done on oneshot scripts without a stop function).
@@ -118,12 +118,12 @@ Example of a pseudo-target (there's nothing special about this script, but it ca
 	# REQUIRES: foo bar baz
 	# KEYWORDS: oneshot
 	### END rc-info
-	
+
 	. /etc/rc.subr
 	name="TARGET"
 	rcvar="TARGET_enable"
 	start_msg="Reached target TARGET"
-	
+
 	run_rc_command "$1"
 
 If you want other scripts to only enable if a target is enabled in L<rc.conf(5)>, set their rcvar to (target name)_enable.

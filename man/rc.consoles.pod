@@ -28,7 +28,7 @@ Accepted values for col. 2 are B<Y|E|N>. Setting Y means L<init(8)> will always 
 
 Accepted values for col. 3 are B<R:S:A>. R tells L<init(8)> to respawn this console if the previous console's process was terminated. S tells L<init(8)> to only spawn this console once, and once it exits, it stops tracking it. A is the same as S, but a prompt is given before running the command specified in col. 4, which says "Press enter to continue...". The specified command won't run until the user presses enter.
 
-Col. 3 is the program to run. The path to the program must be fully specified. This can take program arguments, but do note that quoted arguments B<are not parsed as a single argument>.
+Col. 4 is the program to run. The path to the program must be fully specified. This can take program arguments, but do note that quoted arguments B<are not parsed as a single argument>.
 
 =head1 FILES
 

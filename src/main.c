@@ -119,7 +119,7 @@ int main(int argc, char *argv[]) {
 				sigaction(SIGUSR1, &sa, NULL);
 				sigaction(SIGUSR2, &sa, NULL);
 				sigaction(SIGALRM, &sa, NULL);
-				
+
 				// This only executes during poweroff/reboot/halt,
 				// see where the re-exec occurs for the explanation as to why this needs to be done
 				if (argc > 2) {

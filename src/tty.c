@@ -63,7 +63,7 @@ static bool ttyExists(const char *path) {
 	struct stat st;
 	if (stat(path, &st) != 0)
 		return false;
-	
+
 	if (!S_ISCHR(st.st_mode))
 		return false;
 
@@ -178,7 +178,7 @@ static bool execGetty(console_t *c) {
 			broadcast("init: %s has an empty program string\n", c->device);
 			_exit(1);
 		}
-		
+
 		// We need to completely detach from init, so that involves getting a new session id and controlling terminal
 #ifdef HAVE_REVOKE
 		// revoke(2) doesn't exist on linux, but it's needed on the BSDs
