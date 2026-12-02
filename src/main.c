@@ -241,7 +241,9 @@ int main(int argc, char *argv[]) {
 			// Send SIGHUP to every console
 			broadcast("Sending SIGHUP to active consoles\n");
 			for (int i = 0; i < nConsoles; i++) {
-				if (consoles[i].pid > 1) kill(-(consoles[i].pid), SIGHUP);
+				if (consoles[i].pid > 1) {
+					if (kill(-consoles[i].pid, SIGHUP) < 0) kill(consoles[i].pid, SIGHUP);
+				}
 			}
 			state = STATE_STOPSYS;
 			break;

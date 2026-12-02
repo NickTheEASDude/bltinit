@@ -130,7 +130,14 @@ int loadConsoles(const char *path) {
 			broadcast("rc.consoles: line %s column 3 incorrect, skipping\n", p);
 			continue;
 		}
-		// The actual program to run
+		// Check if the actual program to run isn't just whitespace
+		const char *spacePtr = prog;
+		while (isspace((unsigned char) *spacePtr)) spacePtr++;
+		if (*spacePtr == '\0') {
+			broadcast("rc.consoles: line %s column 4 empty, skipping\n", p);
+			continue;
+		}
+
 		snprintf(c->prog, sizeof(c->prog), "%s", prog);
 		c->pid = -1;
 		c->defer = false;
@@ -144,7 +151,7 @@ int loadConsoles(const char *path) {
 }
 
 // Despite the name, the program launched doesn't have to be getty, just a legacy name from when getty WAS hardcoded
-bool execGetty(console_t *c) {
+static bool execGetty(console_t *c) {
 	int err;
 	const pid_t childPID = fork();
 	if (childPID < 0) {
@@ -158,6 +165,20 @@ bool execGetty(console_t *c) {
 		return true;
 	} else {
 		sigUnblock();
+		char prog[513];
+		snprintf(prog, sizeof(prog), "%s", c->prog);
+		char *args[513];
+		int count = 0;
+		char *tokPtr;
+		for (char *tok = strtok_r(prog, " ", &tokPtr); tok != NULL; tok = strtok_r(NULL, " ", &tokPtr)) args[count++] = tok;
+		args[count] = NULL;
+
+		// If somehow the loadConsoles check for an empty program line fails, we also check here
+		if (count == 0) {
+			broadcast("init: %s has an empty program string\n", c->device);
+			_exit(1);
+		}
+		
 		// We need to completely detach from init, so that involves getting a new session id and controlling terminal
 #ifdef HAVE_REVOKE
 		// revoke(2) doesn't exist on linux, but it's needed on the BSDs
@@ -168,13 +189,7 @@ bool execGetty(console_t *c) {
 		// Same deal here with setlogin(2)
 		setlogin("root");
 #endif
-		char prog[513];
-		strncpy(prog, c->prog, 512);
-		char *args[513];
-		int count = 0;
-		char *tokPtr;
-		for (char *tok = strtok_r(prog, " ", &tokPtr); tok != NULL; tok = strtok_r(NULL, " ", &tokPtr)) args[count++] = tok;
-		args[count] = NULL;
+
 		// We open the tty specified in the device field of the console struct
 		const int fd = open(c->device, O_RDWR | O_NOCTTY);
 		if (fd < 0) {

@@ -38,7 +38,6 @@ typedef struct {
 extern console_t consoles[MAX_CONSOLES];
 extern int nConsoles;
 int loadConsoles(const char *path);
-bool execGetty(console_t *c);
 void retryConsoles(void);
 void spawnConsoles(void);
 void consoleExit(pid_t reapPID);

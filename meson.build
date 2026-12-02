@@ -18,7 +18,7 @@
 
 project(
   'bltinit', 'c',
-  version: '2.6.8', meson_version: '>=1.3.0',
+  version: '2.6.9', meson_version: '>=1.3.0',
   default_options: ['sysconfdir=/etc']
 )
 

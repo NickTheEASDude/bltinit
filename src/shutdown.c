@@ -57,7 +57,7 @@
 // The libc sleep function sucks, so we make our own with the nanosleep syscall
 void ksleep(const double seconds) {
 	if (seconds < 0) {
-		broadcast("Seconds can't be negative");
+		broadcast("Seconds can't be negative\n");
 		return;
 	}
 	struct timespec req, rem;
