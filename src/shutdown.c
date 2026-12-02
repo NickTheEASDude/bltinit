@@ -21,7 +21,6 @@
 #include "sigtypes.h"
 #include "tty.h"
 #include <signal.h>
-#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -56,7 +55,7 @@
 #endif
 
 // The libc sleep function sucks, so we make our own with the nanosleep syscall
-void ksleep(double seconds) {
+void ksleep(const double seconds) {
 	if (seconds < 0) {
 		broadcast("Seconds can't be negative");
 		return;
@@ -81,18 +80,17 @@ int stage2stopsys(void) {
 	kill(-1, SIGKILL);
 	// Wait until every child has been reaped
 	for (;;) {
-		pid_t reaped = waitpid(-1, NULL, 0);
-		if (reaped < 0) {
+		pid_t reapedPID = waitpid(-1, NULL, 0);
+		if (reapedPID < 0) {
 			if (errno == ECHILD)
 				break;
-			continue;
 		}
 	}
 	int err;
 	int attempts = 5;
 retry:;
 	// Just your standard fork-then-exec dance
-	pid_t stage2 = fork();
+	const pid_t stage2 = fork();
 	if (stage2 < 0) {
 		// Much like forking /etc/rc, this should never ever fail, but we need to hit that edge case
 		err = errno;
@@ -108,14 +106,13 @@ retry:;
 			if (reapedStage2 < 0) {
 				if (errno == ECHILD)
 					break;
-				continue;
 			}
 		}
 		return 0;
 	} else {
 		sigUnblock();
 		// We closed stdio when init was first executed, so we need to re-open it every time we exec a shell script
-		int fd = open("/dev/console", O_RDWR);
+		const int fd = open("/dev/console", O_RDWR);
 		if (fd != -1) {
 			dup2(fd, STDIN_FILENO);
 			dup2(fd, STDOUT_FILENO);
@@ -128,7 +125,7 @@ retry:;
 #else
 		execl("/bin/sh", "/bin/sh", S2_STOPSYS, (char *) NULL);
 #endif
-		int err = errno;
+		err = errno;
 		broadcast("init: stage2stopsys execl failed: %s\n", strerror(err));
 		_exit(1);
 	}

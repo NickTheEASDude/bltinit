@@ -35,7 +35,7 @@ bool startServices(const char *rcType) {
 	int err;
 	int attempts = 5;
 retry:;
-	pid_t services = fork();
+	const pid_t services = fork();
 	if (services < 0) {
 		// This should never happen, and if it does, there's not much we can do, so we write what happened, and we launch a shell
 		err = errno;
@@ -46,7 +46,7 @@ retry:;
 		broadcast("FATAL: Forking for %s failed: %s\n", RC, strerror(err));
 		broadcast("Falling back to /bin/sh as PID 1. You're on your own...\n");
 		sigUnblock();
-		int fd = open("/dev/console", O_RDWR);
+		const int fd = open("/dev/console", O_RDWR);
 		if (fd >= 0) {
 			dup2(fd, STDIN_FILENO);
 			dup2(fd, STDOUT_FILENO);
@@ -62,17 +62,15 @@ retry:;
 			if (reapedServices < 0) {
 				if (errno == ECHILD)
 					break;
-				continue;
 			}
 		}
 		if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
 			return true;
-		else
-			return false;
+		return false;
 	} else {
 		sigUnblock();
 		// We closed stdio when init was first executed, so we need to re-open it every time we exec a shell script
-		int fd = open("/dev/console", O_RDWR);
+		const int fd = open("/dev/console", O_RDWR);
 		if (fd != -1) {
 			dup2(fd, STDIN_FILENO);
 			dup2(fd, STDOUT_FILENO);
@@ -81,7 +79,7 @@ retry:;
 		}
 		if (rcType == NULL) execl("/bin/sh", "/bin/sh", RC, (char *) NULL);
 		else execl("/bin/sh", "/bin/sh", RC, rcType, (char *) NULL);
-		int err = errno;
+		err = errno;
 		broadcast("init: rc execl failed: %s\n", strerror(err));
 		_exit(1);
 	}
@@ -91,7 +89,7 @@ void suexec(void) {
 	int err;
 	int attempts = 5;
 retry:;
-	pid_t suPID = fork();
+	const pid_t suPID = fork();
 	if (suPID < 0) {
 		// Again, this should never happen, but we still need a fallback, so we use the same fallback as with startServices
 		err = errno;
@@ -102,7 +100,7 @@ retry:;
 		broadcast("FATAL: Forking for %s failed: %s\n", SUEXEC, strerror(err));
 		broadcast("Falling back to /bin/sh as PID 1. You're on your own...\n");
 		sigUnblock();
-		int fd = open("/dev/console", O_RDWR);
+		const int fd = open("/dev/console", O_RDWR);
 		if (fd >= 0) {
 			dup2(fd, STDIN_FILENO);
 			dup2(fd, STDOUT_FILENO);
@@ -142,7 +140,7 @@ retry:;
 		setlogin("root");
 #endif
 		// Again, same deal, stdio doesn't exist, we have to open it ourselves
-		int fd = open("/dev/console", O_RDWR | O_NOCTTY);
+		const int fd = open("/dev/console", O_RDWR | O_NOCTTY);
 		if (fd != -1) {
 			// We don't care if we can't take control of the terminal fully, since a basic shell doesn't need it
 			// (job control won't exist, but that should be fine for basic maintenance)
@@ -153,7 +151,7 @@ retry:;
 			if (fd > STDERR_FILENO) close(fd);
 		}
 		execl("/bin/sh", "/bin/sh", SUEXEC, (char *) NULL);
-		int err = errno;
+		err = errno;
 		broadcast("init: suexec execl failed: %s\n", strerror(err));
 		_exit(1);
 	}
@@ -162,7 +160,7 @@ void stopServices(const char *restrict msg) {
 	int err;
 	int attempts = 5;
 retry:;
-	pid_t services = fork();
+	const pid_t services = fork();
 	if (services < 0) {
 		// Slightly different failure mode here, since something like a fork bomb could cause failure here
 		err = errno;
@@ -180,13 +178,12 @@ retry:;
 			if (reapedServices < 0) {
 				if (errno == ECHILD)
 					break;
-				continue;
 			}
 		}
 	} else {
 		sigUnblock();
 		// I think you get the point now...
-		int fd = open("/dev/console", O_RDWR);
+		const int fd = open("/dev/console", O_RDWR);
 		if (fd != -1) {
 			dup2(fd, STDIN_FILENO);
 			dup2(fd, STDOUT_FILENO);
@@ -194,7 +191,7 @@ retry:;
 			if (fd > STDERR_FILENO) close(fd);
 		}
 		execl("/bin/sh", "/bin/sh", RC_SHUT, msg, (char *) NULL);
-		int err = errno;
+		err = errno;
 		broadcast("init: rc.shutdown execl failed: %s\n", strerror(err));
 		_exit(1);
 	}

@@ -24,7 +24,6 @@
 #include "configdef.h"
 #include "tty.h"
 #include "sigtypes.h"
-#include <signal.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,7 +43,7 @@ int nConsoles = 0;
 void broadcast(const char *restrict format, ...) {
 	va_list args;
 	va_start(args, format);
-	int fd = open("/dev/console", O_WRONLY);
+	const int fd = open("/dev/console", O_WRONLY);
 	if (fd != -1) {
 		// Yes I'm aware vdprintf isn't fully portable, but every libc I've thrown this at has it, so that's good enough for now
 		vdprintf(fd, format, args);
@@ -58,10 +57,6 @@ static void trimLF(char *s) {
 	size_t n = strlen(s);
 	if (n && s[n - 1] == '\n') s[n - 1] = '\0';
 }
-void addConsole(console_t console) {
-	consoles[nConsoles] = console;
-	nConsoles++;
-}
 
 // Very strict around these parts as to what counts as a tty!
 static bool ttyExists(const char *path) {
@@ -71,15 +66,16 @@ static bool ttyExists(const char *path) {
 	
 	if (!S_ISCHR(st.st_mode))
 		return false;
-	else if (access(path, R_OK | W_OK) != 0)
+
+	if (access(path, R_OK | W_OK) != 0)
 		return false;
-	else
-		return true;
+
+	return true;
 }
 
 // This is where rc.consoles is actually parsed and loaded into the array of console_t structs
 int loadConsoles(const char *path) {
-	FILE *f = fopen(path, "r");
+	FILE *const f = fopen(path, "r");
 	if (!f) return -1;
 
 	char line[1024];
@@ -87,14 +83,14 @@ int loadConsoles(const char *path) {
 
 	while (fgets(line, sizeof(line), f) && n < MAX_CONSOLES) {
 		trimLF(line);
-		char *p = line;
+		const char *p = line;
 		while (isspace((unsigned char)*p)) p++;
 		if (*p == '\0' || *p == '#') continue;
 
 		char device[64], enabled[8], modeStr[8], prog[512];
 		// Using sscanf is scary, but every variable is properly length-guarded,
 		// although no checks for truncation are done (again, for future me to deal with)
-		int matched = sscanf(p, "%63[^;];%7[^;];%7[^;];%511[^\n]",
+		const int matched = sscanf(p, "%63[^;];%7[^;];%7[^;];%511[^\n]",
 			device, enabled, modeStr, prog);
 		if (matched != 4) {
 			// If every line is malformed, it'll treat it as empty
@@ -102,7 +98,7 @@ int loadConsoles(const char *path) {
 			continue;
 		}
 
-		console_t *c = &consoles[n];
+		console_t *const c = &consoles[n];
 		memset(c, 0, sizeof(*c));
 		snprintf(c->device, sizeof(c->device), "%s", device);
 		// Check for valid column 2 entries
@@ -150,10 +146,10 @@ int loadConsoles(const char *path) {
 // Despite the name, the program launched doesn't have to be getty, just a legacy name from when getty WAS hardcoded
 bool execGetty(console_t *c) {
 	int err;
-	pid_t childPID = fork();
+	const pid_t childPID = fork();
 	if (childPID < 0) {
 		err = errno;
-		if (c-> attempts == 0)
+		if (c->attempts == 0)
 			broadcast("init: %s fork failed: %s\n", c->device, strerror(err));
 		return false;
 	} else if (childPID > 0) {
@@ -180,15 +176,15 @@ bool execGetty(console_t *c) {
 		for (char *tok = strtok_r(prog, " ", &tokPtr); tok != NULL; tok = strtok_r(NULL, " ", &tokPtr)) args[count++] = tok;
 		args[count] = NULL;
 		// We open the tty specified in the device field of the console struct
-		int fd = open(c->device, O_RDWR | O_NOCTTY);
+		const int fd = open(c->device, O_RDWR | O_NOCTTY);
 		if (fd < 0) {
-			int err = errno;
+			err = errno;
 			broadcast("init: console open failed: %s\n", strerror(err));
 			_exit(1);
 		}
 		// And take over the tty (I checked, this is portable)
 		if (ioctl(fd, TIOCSCTTY, 0) < 0) {
-			int err = errno;
+			err = errno;
 			broadcast("init: console takeover failed: %s\n", strerror(err));
 			_exit(1);
 		}
@@ -210,7 +206,7 @@ bool execGetty(console_t *c) {
 			}
 		}
 		execv(args[0], args);
-		int err = errno;
+		err = errno;
 		broadcast("init: console execv failed: %s\n", strerror(err));
 		_exit(1);
 	}

@@ -49,7 +49,7 @@ static state_t state = STATE_BOOTUP;
 static suser_t single = SINGLE_TEMP;
 
 // We only set the sig atomics in the handler to be thread safe
-void handleSignals(int sig) {
+static void handleSignals(const int sig) {
 	if (sig == SIGINT)
 		stopsys_condition = ACTION_REBOOT;
 	else if (sig == SIGUSR1)
@@ -77,7 +77,7 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	// Redirect stdio to null, needed if we want init messages to follow the virtual terminal
-	int fd = open("/dev/null", O_RDWR);
+	const int fd = open("/dev/null", O_RDWR);
 	if (fd != -1) {
 		dup2(fd, STDIN_FILENO);
 		dup2(fd, STDOUT_FILENO);
@@ -135,7 +135,7 @@ int main(int argc, char *argv[]) {
 			}
 			// Some systems don't put init in its own session, so we do that here
 			if (setsid() < 0) {
-				int err = errno;
+				const int err = errno;
 				if (err != EPERM || getsid(0) != 1)
 					broadcast("WARNING: setsid() failed: %s\n", strerror(err));
 			}
@@ -149,7 +149,7 @@ int main(int argc, char *argv[]) {
 	#endif
 
 			// This checks if the user requested single user mode as a boot parameter
-			bool singleUser = (
+			const bool singleUser = (
 				checkStr(argc, argv, "single") ||
 				checkStr(argc, argv, "emergency") ||
 				checkStr(argc, argv, "-s")
@@ -168,7 +168,7 @@ int main(int argc, char *argv[]) {
 		} case STATE_SINGLE: {
 			// Single user mode, start single user services (if enabled) & execute suexec, which usually starts a shell or sulogin
 			broadcast("Entering single user mode\n");
-			time_t startTime = time(NULL);
+			const time_t startTime = time(NULL);
 			suexec();
 			// stopsys_condition is still being caught here, so we skip straight to stopsys if it got set
 			if (stopsys_condition != ACTION_NORMAL) {
@@ -248,7 +248,7 @@ int main(int argc, char *argv[]) {
 		} case STATE_STOPSYS: {
 			// Powerdown state, get the system ready for a poweroff/reboot/halt
 			alarm(0);
-			char *stopType = "";
+			const char *stopType = "";
 			openlog("init", LOG_PID | LOG_CONS, LOG_DAEMON);
 			if (stopsys_condition == ACTION_REBOOT) {
 				broadcast("Now rebooting system\n");
@@ -305,6 +305,4 @@ int main(int argc, char *argv[]) {
 			return 1;
 		}}
 	}
-	// This should never be reached
-	return 1;
 }
