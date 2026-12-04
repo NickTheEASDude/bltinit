@@ -34,6 +34,10 @@ CPASS="@CPASS@"
 CFAIL="@CFAIL@"
 CWARN="@CWARN@"
 
+if test ! -t 1; then
+	unset CRST CBOLD CPASS CFAIL CWARN
+fi
+
 checkyesno() {
 	local val
 	eval val=\$$1
@@ -55,13 +59,12 @@ checkyesno() {
 }
 load_metadata() {
 	if test -n "$verbose" && checkyesno "verbose"; then
-		SOUT="$(tty)"
+		if ( : >> /dev/tty ) 2> /dev/null; then
+			SOUT="/dev/tty"
+		else
+			SOUT="/dev/console"
+		fi
 		SEND="\n"
-		SRST="$CRST"
-		SBOLD="$CBOLD"
-		SPASS="$CPASS"
-		SFAIL="$CFAIL"
-		SWARN="$CWARN"
 	else
 		SEND="... "
 		if test -n "$RC_BOOT"; then
@@ -88,7 +91,7 @@ lcrit() {
 	printf "%b\n" "${CFAIL}CRITICAL${CRST}"
 }
 
-lerr() {
+err() {
 	printf "%b\n" "${CFAIL}ERROR${CRST}"
 }
 
@@ -96,45 +99,49 @@ lwarn() {
 	printf "%b\n" "${CWARN}WARNING${CRST}"
 }
 
-pfail() {
-	local OPTIND=1 LF="\n"
-	while getopts ":n" opt; do
+_leaveFail() {
+	local checkImportance="yes" showMsg="yes" OPTIND=1 opt
+	while getopts ":eq" opt; do
 		case "$opt" in
-			n) unset LF ;;
+			e) checkImportance="no" ;;
+			q) showMsg="no" ;;
 		esac
 	done
 	shift "$((OPTIND - 1))"
-	printf "${SFAIL}FAILURE:${SRST} %b${LF}" "$@"
+	
+	if checkyesno "checkImportance" && test "$importance" = "critical"; then
+		checkyesno "showMsg" && lcrit
+		exit 1
+	fi
+	checkyesno "showMsg" && lfail
+	exit 2
+}
+				
+_plog() {
+	local label="$1" color="$2" LF="\n" reset="${CRST}" OPTIND=1 opt
+	shift 2
+	while getopts ":n" opt; do
+		test "$opt" = "n" && unset LF
+	done
+	shift "$((OPTIND - 1))"
+	test -t 1 || unset color reset
+	printf "%b%s:%b %b${LF}" "${color}" "${label}" "${reset}" "$*"
+}
+
+pfail() {
+	_plog "FAILURE" "${CFAIL}" "$@"
 }
 
 pcrit() {
-	local OPTIND=1 LF="\n"
-	while getopts ":n" opt; do
-		case "$opt" in
-			n) unset LF ;;
-		esac
-	done
-	printf "${SFAIL}CRITICAL:${SRST} %b${LF}" "$@"
+	_plog "CRITICAL" "${CFAIL}" "$@"
 }
 
 perr() {
-	local OPTIND=1 LF="\n"
-	while getopts ":n" opt; do
-		case "$opt" in
-			n) unset LF ;;
-		esac
-	done
-	printf "${SFAIL}ERROR:${SRST} %b${LF}" "$@"
+	_plog "ERROR" "${CFAIL}" "$@"
 }
 
 pwarn() {
-	local OPTIND=1 LF="\n"
-	while getopts ":n" opt; do
-		case "$opt" in
-			n) unset LF ;;
-		esac
-	done
-	printf "${SWARN}WARNING:${SRST} %b${LF}" "$@"
+	_plog "WARNING" "${CWARN}" "$@"
 }
 
 # The lion doesn't care if rc.conf actually exists
@@ -194,6 +201,7 @@ stop_cgroup() {
 		find "$CGROUP" -depth -type d -exec rmdir {} \; 2> /dev/null
 		sleep 0.1; n=$((n+1))
 	done
+	test ! -d "$CGROUP" # This sets the return value of the function
 }
 
 # Oh boy, you're in for a treat with this one...
@@ -212,7 +220,7 @@ run_rc_command() {
 				# We protect again type being specified more than once here
 				if test -n "$type"; then
 					perr "script type cannot be defined more than once"
-					exit 1
+					exit 2
 				fi
 				type="daemon"
 				;;
@@ -220,7 +228,7 @@ run_rc_command() {
 				# And here as well
 				if test -n "$type"; then
 					perr "script type cannot be defined more than once"
-					exit 1
+					exit 2
 				fi
 				type="oneshot"
 				;;
@@ -235,7 +243,7 @@ run_rc_command() {
 		CGROUP="${cgroup_dir:-/sys/fs/cgroup/bltinit.services/"$name"}"
 	else # You messed up
 		perr "script type ${CBOLD}$type${CRST} invalid, can only be oneshot or daemon"
-		exit 1
+		exit 2
 	fi
 	case "$1" in
 		start)
@@ -269,9 +277,9 @@ run_rc_command() {
 				# so we have to provision for that
 				if test -z "$use_cgroup" || checkyesno "use_cgroup"; then
 					if test ! -d "$CGROUP"; then
-						lerr
-						printf "%b\n" "cgroup directory $CGROUP must exist for oneshot scripts"
-						exit 1
+						test "$SEND" = "\n" || lerr
+						perr "cgroup directory $CGROUP must exist for oneshot scripts"
+						_leaveFail -q
 					fi
 					# Send it to the init's cgroup and run cmd
 					(echo 0 > "$CGROUP"/cgroup.procs && eval "$cmd" "$cmd_args") >> "${SOUT}" 2>&1
@@ -281,14 +289,8 @@ run_rc_command() {
 					(eval "$cmd" "$cmd_args") >> "${SOUT}" 2>&1
 					rc=$?
 				fi
-				if test $rc -ne 0; then
-					# This is where importance is critical
-					if test "$importance" = "critical"; then
-						lcrit
-						exit 1
-					fi
-					lfail
-				elif test -z "$show_ret" || checkyesno "show_ret"; then
+				test "$rc" -ne 0 && _leaveFail
+				if test -z "$show_ret" || checkyesno "show_ret"; then
 					lpass
 				fi
 			elif test "$type" = "daemon"; then
@@ -322,11 +324,7 @@ run_rc_command() {
 				if test $rc -ne 0 || ! is_running; then
 					# Very important, since it wasn't stopped through run_rc_command, stop_cgroup has to be invoked here
 					stop_cgroup
-					if test "$importance" = "critical"; then
-						lcrit
-						exit 1
-					fi
-					lfail
+					_leaveFail
 				elif test -z "$show_ret" || checkyesno "show_ret"; then
 					lpass
 				fi
@@ -342,6 +340,7 @@ run_rc_command() {
 						&& linit "${stop_msg}" \
 						|| linit "/ Stopping $name"
 					(eval "$stop_cmd" "$stop_cmd_args") >> "${SOUT}" 2>&1
+					test "$?" -ne 0 && _leaveFail -e
 					test -z "$show_ret" || checkyesno "show_ret" \
 						&& lpass
 				fi
@@ -360,8 +359,12 @@ run_rc_command() {
 					|| linit "/ Stopping $name"
 				if test -n "$stop_cmd"; then
 					(eval "$stop_cmd" "$stop_cmd_args") >> "${SOUT}" 2>&1
+					rc=$?
 				fi
 				stop_cgroup
+				crc=$?
+				rc=$((rc+$crc))
+				test "$rc" -ne 0 && _leaveFail -e
 				test -z "$show_ret" || checkyesno "show_ret" \
 					&& lpass
 			fi
@@ -377,7 +380,7 @@ run_rc_command() {
 				printf "%b\n" "${CBOLD}$name${CRST} is oneshot, has no status"
 			else
 				is_running && printf "%b\n" "${CBOLD}$name${CRST} is running" \
-					|| printf "%b\n" "${CBOLD}$name${CRST}isn't running"
+					|| printf "%b\n" "${CBOLD}$name${CRST} isn't running"
 				is_running && return 0 || return 1
 			fi
 			;;
@@ -388,7 +391,7 @@ run_rc_command() {
 			;;
 		*)
 			printf >&2 "%b\n" "${CBOLD}Usage:${CRST} $0 {start|stop|restart|status}"
-			exit 1
+			_leaveFail -q
 			;;
 	esac
 }
