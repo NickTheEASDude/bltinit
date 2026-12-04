@@ -47,12 +47,23 @@ if test $EXIT -ne 0; then
 	echo >&2 "rc: rcorder failed."
 	exit 1
 fi
+
+FAILED=""
 for f in $order; do
 	if test -x "$f"; then
 		# Still redirects to /dev/console in case the user switches to another terminal between script execution
 		RC_BOOT=1 "$f" start < /dev/console > /dev/console 2>&1
-		if test "$?" -ne 0; then
-			exit 1
-		fi
+		case "$?" in
+			1)	exit 1 ;;
+			2)	FAILED="$FAILED ${f##*/}" ;;
+		esac
 	fi
 done
+
+if test -n "$FAILED"; then
+	echo "=====INFO====="
+	echo "Services that failed to start:"
+	echo "${FAILED#?}"
+	echo "Check @localstatedir@/run/rc.output for stdio/err output"
+	echo "=============="
+fi
