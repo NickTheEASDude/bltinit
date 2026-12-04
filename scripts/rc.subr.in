@@ -27,6 +27,13 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 LC_ALL=C
 HOME=/
 
+# Color variables
+CRST="@CRST@"
+CBOLD="@CBOLD@"
+CPASS="@CPASS@"
+CFAIL="@CFAIL@"
+CWARN="@CWARN@"
+
 checkyesno() {
 	local val
 	eval val=\$$1
@@ -41,10 +48,93 @@ checkyesno() {
 			return 1
 			;;
 		*)
-			echo >&2 "Invalid value, must be yes/no or true/false"
+			perr "Invalid value, must be yes/no or true/false"
 			return 2
 			;;
 	esac
+}
+load_metadata() {
+	if test -n "$verbose" && checkyesno "verbose"; then
+		SOUT="$(tty)"
+		SEND="\n"
+		SRST="$CRST"
+		SBOLD="$CBOLD"
+		SPASS="$CPASS"
+		SFAIL="$CFAIL"
+		SWARN="$CWARN"
+	else
+		SEND="... "
+		if test -n "$RC_BOOT"; then
+			SOUT="@localstatedir@/run/rc.output"
+		else
+			SOUT="/dev/null"
+		fi
+	fi
+}
+
+linit() {
+	printf "%b${SEND}" "$@"
+}
+
+lpass() {
+	printf "%b\n" "${CPASS}OKAY${CRST}"
+}
+
+lfail() {
+	printf "%b\n" "${CFAIL}FAILURE${CRST}"
+}
+
+lcrit() {
+	printf "%b\n" "${CFAIL}CRITICAL${CRST}"
+}
+
+lerr() {
+	printf "%b\n" "${CFAIL}ERROR${CRST}"
+}
+
+lwarn() {
+	printf "%b\n" "${CWARN}WARNING${CRST}"
+}
+
+pfail() {
+	local OPTIND=1 LF="\n"
+	while getopts ":n" opt; do
+		case "$opt" in
+			n) unset LF ;;
+		esac
+	done
+	shift "$((OPTIND - 1))"
+	printf "${SFAIL}FAILURE:${SRST} %b${LF}" "$@"
+}
+
+pcrit() {
+	local OPTIND=1 LF="\n"
+	while getopts ":n" opt; do
+		case "$opt" in
+			n) unset LF ;;
+		esac
+	done
+	printf "${SFAIL}CRITICAL:${SRST} %b${LF}" "$@"
+}
+
+perr() {
+	local OPTIND=1 LF="\n"
+	while getopts ":n" opt; do
+		case "$opt" in
+			n) unset LF ;;
+		esac
+	done
+	printf "${SFAIL}ERROR:${SRST} %b${LF}" "$@"
+}
+
+pwarn() {
+	local OPTIND=1 LF="\n"
+	while getopts ":n" opt; do
+		case "$opt" in
+			n) unset LF ;;
+		esac
+	done
+	printf "${SWARN}WARNING:${SRST} %b${LF}" "$@"
 }
 
 # The lion doesn't care if rc.conf actually exists
@@ -110,9 +200,10 @@ stop_cgroup() {
 run_rc_command() {
 	# Needed for the cgroup logic to work
 	if test -z "$name"; then
-		echo >&2 "ERROR: name not set, aborting"
+		perr "name not set, aborting"
 		return 1
 	fi
+	load_metadata # For setting verbosity
 	load_rc_config # For getting the rcvar
 	keywords="${keywords:-$(get_rc_meta "KEYWORDS" "$0")}"
 	for keyword in $keywords; do
@@ -120,7 +211,7 @@ run_rc_command() {
 			[Dd][Aa][Ee][Mm][Oo][Nn]) # Daemon
 				# We protect again type being specified more than once here
 				if test -n "$type"; then
-					echo >&2 "ERROR: script type cannot be defined more than once"
+					perr "script type cannot be defined more than once"
 					exit 1
 				fi
 				type="daemon"
@@ -128,7 +219,7 @@ run_rc_command() {
 			[Oo][Nn][Ee][Ss][Hh][Oo][Tt]) # Oneshot
 				# And here as well
 				if test -n "$type"; then
-					echo >&2 "ERROR: script type cannot be defined more than once"
+					perr "script type cannot be defined more than once"
 					exit 1
 				fi
 				type="oneshot"
@@ -143,7 +234,7 @@ run_rc_command() {
 	elif test "$type" = "daemon"; then # Make its own cgroup
 		CGROUP="${cgroup_dir:-/sys/fs/cgroup/bltinit.services/"$name"}"
 	else # You messed up
-		echo >&2 "ERROR: script type $type invalid, can only be oneshot or daemon"
+		perr "script type ${CBOLD}$type${CRST} invalid, can only be oneshot or daemon"
 		exit 1
 	fi
 	case "$1" in
@@ -151,7 +242,7 @@ run_rc_command() {
 			# I was too lazy to implement a forcestart function,
 			# so I made rcvar only matter on bootup
 			if test -z "$rcvar"; then
-				printf >&2 "%s" "WARNING: Service $name has no rcvar"
+				pwarn -n "Service ${CBOLD}$name${CRST} has no rcvar"
 				if test "$RC_BOOT" = "1"; then
 					echo >&2 ", treating as disabled"
 				else
@@ -164,51 +255,55 @@ run_rc_command() {
 				checkyesno "$rcvar"
 				EXIT=$?
 				if test "$EXIT" -eq 2; then
-					echo >&2 "WARNING: Treating service $name as disabled due to malformed rc.conf"
+					pwarn "Treating service ${CBOLD}$name${CRST} as disabled due to malformed rc.conf"
 					exit 0
 				fi
 				test "$EXIT" -eq 1 && exit 0
 			fi
 			if test "$type" = "oneshot"; then
+
 				test -n "$start_msg" \
-					&& printf "%b\n" "${start_msg}" \
-					|| echo "/ Starting $name"
+					&& linit "${start_msg}" \
+					|| linit "/ Starting $name"
 				# Some scripts will run before the cgroup fs is mounted,
 				# so we have to provision for that
 				if test -z "$use_cgroup" || checkyesno "use_cgroup"; then
 					if test ! -d "$CGROUP"; then
-						echo >&2 "ERROR: cgroup directory $CGROUP must exist for oneshot scripts"
+						lerr
+						printf "%b\n" "cgroup directory $CGROUP must exist for oneshot scripts"
 						exit 1
 					fi
 					# Send it to the init's cgroup and run cmd
-					(echo 0 > "$CGROUP"/cgroup.procs && eval "$cmd $cmd_args")
+					(echo 0 > "$CGROUP"/cgroup.procs && eval "$cmd" "$cmd_args") >> "${SOUT}" 2>&1
 					rc=$?
 				else
 					# Otherwise just run it directly, no cgroup
-					eval "$cmd" "$cmd_args"
+					(eval "$cmd" "$cmd_args") >> "${SOUT}" 2>&1
 					rc=$?
 				fi
 				if test $rc -ne 0; then
 					# This is where importance is critical
 					if test "$importance" = "critical"; then
-						echo >&2 "CRITICAL: $name failed to complete"
+						lcrit
 						exit 1
 					fi
-					echo >&2 "ERROR: $name failed to complete"
+					lfail
+				elif test -z "$show_ret" || checkyesno "show_ret"; then
+					lpass
 				fi
 			elif test "$type" = "daemon"; then
 				# Since starting daemons twice is USUALLY a bad idea, we implement this check
 				if is_running; then
-					echo "$name already started"
+					printf "%b\n" "${CBOLD}$name${CRST} already started"
 					exit 0
 				fi
 				# Make the cgroup where the daemon will live
 				mkdir -p "$CGROUP"
 				test -n "$start_msg" \
-					&& printf "%b\n" "${start_msg}" \
-					|| echo "/ Starting $name"
+					&& linit "${start_msg}" \
+					|| linit "/ Starting $name"
 				# Send to the new cgroup and run cmd
-				(echo 0 > "$CGROUP"/cgroup.procs && eval "$cmd $cmd_args")
+				(echo 0 > "$CGROUP"/cgroup.procs && eval "$cmd" "$cmd_args") >> "${SOUT}" 2>&1
 				rc=$?
 				# This was a kludge for when rundaemon didn't transmit error codes,
 				# but it's still useful for after rundaemon execs the daemon
@@ -228,10 +323,12 @@ run_rc_command() {
 					# Very important, since it wasn't stopped through run_rc_command, stop_cgroup has to be invoked here
 					stop_cgroup
 					if test "$importance" = "critical"; then
-						echo >&2 "CRITICAL: $name failed to start"
+						lcrit
 						exit 1
 					fi
-					echo >&2 "ERROR: $name failed to start"
+					lfail
+				elif test -z "$show_ret" || checkyesno "show_ret"; then
+					lpass
 				fi
 			fi
 			;;
@@ -242,9 +339,11 @@ run_rc_command() {
 				# so we just ignore it if it doesn't specify one
 				if test -n "$stop_cmd"; then
 					test -n "$stop_msg" \
-						&& echo "${stop_msg}" \
-						|| echo "/ Stopping $name"
-					eval "$stop_cmd" "$stop_cmd_args"
+						&& linit "${stop_msg}" \
+						|| linit "/ Stopping $name"
+					(eval "$stop_cmd" "$stop_cmd_args") >> "${SOUT}" 2>&1
+					test -z "$show_ret" || checkyesno "show_ret" \
+						&& lpass
 				fi
 			else
 				# Daemons however must have some sort of default behavior if no stop_cmd is specified.
@@ -252,31 +351,33 @@ run_rc_command() {
 				# but now the cgroup teardown is good enough for that default behavior
 				if ! is_running; then
 					if test "$RC_SHUT" != "1"; then
-						echo "$name isn't running"
+						printf "%b\n" "${CBOLD}$name${CRST} isn't running"
 					fi
 					exit 0
 				fi
 				test -n "$stop_msg" \
-					&& echo "${stop_msg}" \
-					|| echo "/ Stopping $name"
+					&& linit "${stop_msg}" \
+					|| linit "/ Stopping $name"
 				if test -n "$stop_cmd"; then
-					eval "$stop_cmd" "$stop_cmd_args"
+					(eval "$stop_cmd" "$stop_cmd_args") >> "${SOUT}" 2>&1
 				fi
 				stop_cgroup
+				test -z "$show_ret" || checkyesno "show_ret" \
+					&& lpass
 			fi
 			;;
 		status)
 			# Only time I see writing a custom status command as being useful is maybe for oneshot scripts that handle networking,
 			# so we provision for that, although in most cases you won't have to write one
 			if test -n "$status_cmd"; then
-				eval "$status_cmd" "$status_cmd_args"
+				(eval "$status_cmd" "$status_cmd_args")
 				return $?
 			fi
 			if test "$type" = "oneshot"; then
-				echo "$name is oneshot, has no status"
+				printf "%b\n" "${CBOLD}$name${CRST} is oneshot, has no status"
 			else
-				is_running && echo "$name is running" \
-					|| echo "$name isn't running"
+				is_running && printf "%b\n" "${CBOLD}$name${CRST} is running" \
+					|| printf "%b\n" "${CBOLD}$name${CRST}isn't running"
 				is_running && return 0 || return 1
 			fi
 			;;
@@ -286,7 +387,7 @@ run_rc_command() {
 			$0 start
 			;;
 		*)
-			echo "Usage: $0 {start|stop|restart|status}"
+			printf >&2 "%b\n" "${CBOLD}Usage:${CRST} $0 {start|stop|restart|status}"
 			exit 1
 			;;
 	esac

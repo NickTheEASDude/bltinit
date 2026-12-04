@@ -27,13 +27,14 @@
 name="sysinit"
 rcvar="sysinit_enable"
 use_cgroup="no" # The cgroup fs isn't mounted at this point, so this is needed so that rc.subr doesn't pitch a fit
-start_msg=": Initializing system"
 cmd="system_init"
+verbose="yes"
+show_ret="no"
 
 system_init() {
 	# Had to learn the hard way why this is needed
 	if test -f /run/sysstart; then
-		echo >&2 "System already initialized. It is dangerous to run this script twice. Aborting"
+		perr "System already initialized. It is dangerous to run this script twice. Aborting"
 		return 1
 	fi
 	# Mount /proc and /sys if they haven't been mounted already
@@ -72,11 +73,22 @@ system_init() {
 	mkdir -p /run/lock || return 1
 	mkdir -p /run/shm || return 1
 	chmod 1777 /run/shm || return 1
+	touch /run/rc.output || return 1
 	touch /run/sysstart || return 1
-	chattr +i /run/sysstart || return 1
 	# Mount /tmp if it hasn't been mounted already
 	mountpoint -q /tmp || mount -t tmpfs none /tmp || return 1
 	chmod 1777 /tmp || return 1
 }
 
+RELEASE_MSG='RC is initializing: @ANSICOLOR@${PRETTY_NAME}@CBOLD@ v${VERSION_ID}@CRST@'
+
+if test -e /etc/os-release; then
+	. /etc/os-release;
+	eval "start_msg=\"${RELEASE_MSG}\""
+elif test -e /lib/os-release; then
+	. /lib/os-release
+	eval "start_msg=\"${RELEASE_MSG}\""
+else
+	start_msg="Initializing system"
+fi
 run_rc_command "$1"

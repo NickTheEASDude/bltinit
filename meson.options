@@ -38,6 +38,12 @@ option('install_rc_framework',
   description: 'Install the rc framework'
 )
 
+option('enable_color_output',
+  type: 'boolean',
+  value: false,
+  description: 'Enable colored output in rc.subr'
+)
+
 option('su_rc_exec',
   type: 'boolean',
   value: true,

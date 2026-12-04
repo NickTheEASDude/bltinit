@@ -18,10 +18,28 @@
 
 script_config = configuration_data()
 script_config.set('sysconfdir', get_option('sysconfdir'))
+script_config.set('localstatedir', get_option('localstatedir'))
 script_config.set(
   'sbindir',
   get_option('prefix') / get_option('sbindir')
 )
+
+
+if get_option('enable_color_output')
+  script_config.set('CRST', '\e[0m')
+  script_config.set('CBOLD', '\e[0;1m')
+  script_config.set('CPASS', '\e[0;1;92m')
+  script_config.set('CFAIL', '\e[0;1;31m')
+  script_config.set('CWARN', '\e[0;1;33m')
+  script_config.set('ANSICOLOR', '\e[${ANSI_COLOR}m')
+else
+  script_config.set('CRST', '')
+  script_config.set('CBOLD', '')
+  script_config.set('CPASS', '')
+  script_config.set('CFAIL', '')
+  script_config.set('CWARN', '')
+  script_config.set('ANSICOLOR', '')
+endif
 
 if get_option('build_init')
   install_data(
