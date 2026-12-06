@@ -68,35 +68,46 @@ load_metadata() {
 	else
 		SEND="... "
 		if test -n "$RC_BOOT"; then
-			SOUT="@localstatedir@/run/rc.output"
+			SOUT="@localstatedir@/run/rc.messages"
 		else
 			SOUT="/dev/null"
 		fi
 	fi
 }
 
+_lmsg() {
+	test -e @localstatedir@/run/rc.messages && \
+		printf "%b" "$*" >> @localstatedir@/run/rc.messages
+}
+
 linit() {
-	printf "%b${SEND}" "$@"
+	printf "%b${SEND}" "$*"
+	_lmsg "$*${SEND}"
 }
 
 lpass() {
 	printf "%b\n" "${CPASS}OKAY${CRST}"
+	_lmsg "OKAY\n"
 }
 
 lfail() {
 	printf "%b\n" "${CFAIL}FAILURE${CRST}"
+	_lmsg "FAILURE\n"
 }
 
 lcrit() {
 	printf "%b\n" "${CFAIL}CRITICAL${CRST}"
+	_lmsg "CRITICAL\n"
 }
 
-err() {
+lerr() {
 	printf "%b\n" "${CFAIL}ERROR${CRST}"
+	_lmsg "ERROR\n"
 }
 
 lwarn() {
 	printf "%b\n" "${CWARN}WARNING${CRST}"
+	_lmsg "WARNING\n"
 }
 
 _leaveFail() {
