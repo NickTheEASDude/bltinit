@@ -76,8 +76,8 @@ load_metadata() {
 }
 
 _lmsg() {
-	test -e @localstatedir@/run/rc.messages && \
-		printf "%b" "$*" >> @localstatedir@/run/rc.messages
+	test -n "$RC_BOOT" && test -e @localstatedir@/run/rc.messages \
+		&& printf "%b" "$*" >> @localstatedir@/run/rc.messages
 }
 
 linit() {
