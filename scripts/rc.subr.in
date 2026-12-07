@@ -78,6 +78,7 @@ load_metadata() {
 _lmsg() {
 	test -n "$RC_BOOT" && test -e @localstatedir@/run/rc.messages \
 		&& printf "%b" "$*" >> @localstatedir@/run/rc.messages
+	return 0
 }
 
 linit() {
@@ -340,6 +341,7 @@ run_rc_command() {
 					lpass
 				fi
 			fi
+			exit 0 # Failed scripts would've exited by now, this is just a sanity check
 			;;
 		# THAT WAS JUST FOR STARTING A SERVICE!?
 		stop)
@@ -379,6 +381,7 @@ run_rc_command() {
 				test -z "$show_ret" || checkyesno "show_ret" \
 					&& lpass
 			fi
+			exit 0 # Same here
 			;;
 		status)
 			# Only time I see writing a custom status command as being useful is maybe for oneshot scripts that handle networking,
